@@ -4,6 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 방 소품 묶음. 이 오브젝트 아래의 Rigidbody 소품들은 공포 단계가 오를 때 쿵 하고 흔들리고,
 /// 다가오는 벽(<see cref="DreadAtmosphere"/>, 벽에 Is Kinematic Rigidbody)에 밀려 쓰러진다.
+/// 키 큰 소품(철제 사물함, 선반)은 회전 속도를 묶어 서서히 넘어가고, 바닥에 닿으면 <c>prop_toppled</c>(쾅) 이벤트를 낸다.
 /// - 물리는 기기마다 따로 계산한다 (네트워크로 맞추지 않는다). 그래서 쓰러지는 모양은 기기마다 조금 다르고,
 ///   총알 판정(<see cref="Gun"/>)은 소품을 지나간다 (기기마다 결과가 달라지지 않게).
 /// - 새 게임(Seating)과 로비에서 모든 소품이 처음 자리로 돌아간다.
@@ -25,6 +26,8 @@ public class RoomProps : MonoBehaviour
     [SerializeField, Min(0f), Tooltip("벽에 닿은 소품의 윗부분을 미는 가속도(m/s²)")] float m_TopplePush = 12f;
     [SerializeField, Min(0f), Tooltip("벽과 이 거리(m) 안이면 닿은 것으로 본다")] float m_ContactGap = 0.04f;
     [SerializeField, Min(0f), Tooltip("쓰러진 키 큰 소품의 회전 감쇠. 크게 하면 벽에 밀려도 데굴데굴 굴러 다시 서지 않고 바닥에서 밀린다")] float m_FallenAngularDamping = 8f;
+    [SerializeField, Min(0.1f), Tooltip("키 큰 소품이 넘어가는 최대 회전 속도(rad/s). 작을수록 서서히 쓰러진다")] float m_FallSpin = 0.5f;
+    [SerializeField, Range(30f, 90f), Tooltip("키 큰 소품이 이 각도(도)보다 기울면 바닥에 쓰러진 것으로 보고 prop_toppled(쾅) 이벤트를 낸다")] float m_ToppledAngle = 80f;
 
     static readonly HashSet<Rigidbody> s_Bodies = new HashSet<Rigidbody>();
 
@@ -32,6 +35,7 @@ public class RoomProps : MonoBehaviour
     Vector3[] m_StartPositions;
     Quaternion[] m_StartRotations;
     bool[] m_Tall;
+    bool[] m_Toppled;
     float[] m_StartAngularDamping;
     Vector3[] m_LastWallPositions;
     bool[] m_WallMoving;
@@ -46,6 +50,7 @@ public class RoomProps : MonoBehaviour
         m_StartPositions = new Vector3[m_Bodies.Length];
         m_StartRotations = new Quaternion[m_Bodies.Length];
         m_Tall = new bool[m_Bodies.Length];
+        m_Toppled = new bool[m_Bodies.Length];
         m_StartAngularDamping = new float[m_Bodies.Length];
         for (var i = 0; i < m_Bodies.Length; i++)
         {
@@ -126,9 +131,30 @@ public class RoomProps : MonoBehaviour
                 ResetBody(i);
             else
                 PushOver(body, m_Tall[i]);
-            // 쓰러진 키 큰 소품은 더 구르지 않게 한다
             if (m_Tall[i])
-                body.angularDamping = Vector3.Angle(body.transform.up, Vector3.up) > 70f ? m_FallenAngularDamping : m_StartAngularDamping[i];
+                UpdateTall(i, body);
+        }
+    }
+
+    // 키 큰 소품: 서서히 넘어가게 회전 속도를 묶고, 바닥에 닿으면 쾅 소리 이벤트를 한 번 낸다. 쓰러진 뒤에는 더 구르지 않게 한다
+    void UpdateTall(int index, Rigidbody body)
+    {
+        var tilt = Vector3.Angle(body.transform.up, Vector3.up);
+        body.angularDamping = tilt > 70f ? m_FallenAngularDamping : m_StartAngularDamping[index];
+        // 마지막 15°는 그대로 떨어지게 둬서 바닥에 쿵 하고 닿는다
+        if (tilt < 75f && body.angularVelocity.sqrMagnitude > m_FallSpin * m_FallSpin)
+            body.angularVelocity = body.angularVelocity.normalized * m_FallSpin;
+
+        if (!m_Toppled[index] && tilt > m_ToppledAngle)
+        {
+            m_Toppled[index] = true;
+            // 물리는 기기마다 따로 계산하므로 소리도 기기마다 낸다
+            var toppled = new GameEvent("prop_toppled") { LocalOnly = true };
+            GameEvents.Raise(toppled.WithPosition(BodyBounds(body).center));
+        }
+        else if (m_Toppled[index] && tilt < 30f)
+        {
+            m_Toppled[index] = false;
         }
     }
 
@@ -197,14 +223,17 @@ public class RoomProps : MonoBehaviour
         body.rotation = m_StartRotations[index];
         body.transform.SetPositionAndRotation(m_StartPositions[index], m_StartRotations[index]);
         body.Sleep();
+        m_Toppled[index] = false;
     }
 
-    // 쿵 할 때 소품마다 조금씩 다른 방향으로 흔든다. 불안하게 쌓인 것은 이때 무너질 수 있다
+    // 쿵 할 때 소품마다 조금씩 다른 방향으로 흔든다. 불안하게 쌓인 것은 이때 무너질 수 있다.
+    // 키 큰 소품은 흔들지 않는다 (쿵에 쓰러지지 않고 벽에 밀릴 때 쓰러지게)
     void Kick()
     {
-        foreach (var body in m_Bodies)
+        for (var i = 0; i < m_Bodies.Length; i++)
         {
-            if (body == null || body.isKinematic)
+            var body = m_Bodies[i];
+            if (body == null || body.isKinematic || m_Tall[i])
                 continue;
             var push = Random.insideUnitCircle * m_KickSpeed;
             body.WakeUp();

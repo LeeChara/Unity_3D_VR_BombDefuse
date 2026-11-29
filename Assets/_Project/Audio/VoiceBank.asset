@@ -165,5 +165,7 @@ MonoBehaviour:
     Clip: {fileID: 8300000, guid: ccb34126e0db2a648bf56bafacf78bb2, type: 3}
   - Key: su01
     Clip: {fileID: 8300000, guid: cb4a51168804d5548be4733c70ff3fe1, type: 3}
+  - Key: su02
+    Clip: {fileID: 8300000, guid: b5ea8af4b4590274684826637db95290, type: 3}
   - Key: sw01
     Clip: {fileID: 8300000, guid: 691ca625f045f6c4dbb81eabcbfe5815, type: 3}

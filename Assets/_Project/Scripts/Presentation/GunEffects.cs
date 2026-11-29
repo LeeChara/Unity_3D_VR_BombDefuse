@@ -2,11 +2,11 @@ using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 /// <summary>
-/// 쏜 것을 알 수 있게 하는 임시 이펙트. 리볼버 모델과 효과음이 오면 바꾼다.
+/// 쏜 것을 알 수 있게 하는 이펙트.
 /// 방아쇠: 공이치기 소리 + 약한 진동.
 /// 실탄: 발사음 + 강한 진동 + 큰 반동 + 총구 섬광(빛) + 궤적(선) + 맞은 지점 표시(작은 구).
-/// 공포탄(빈 약실): 따로 소리 없음(공이치기 소리만) + 중간 진동 + 작은 반동 + 총구에서 퍼지는 회색 연기 표시.
-/// 소리 클립을 비워 두면 코드로 만든 임시 소리를 쓴다.
+/// 공포탄(빈 약실): 딸깍 소리 + 중간 진동 + 작은 반동 + 총구에서 퍼지는 회색 연기 표시.
+/// 소리 클립 칸이 비어 있으면 그 소리는 나지 않는다.
 /// </summary>
 [RequireComponent(typeof(Gun))]
 public class GunEffects : MonoBehaviour
@@ -42,13 +42,16 @@ public class GunEffects : MonoBehaviour
     [SerializeField] Vector2 m_BlankHaptic = new Vector2(0.6f, 0.08f);
     [SerializeField] Vector2 m_LiveHaptic = new Vector2(1f, 0.25f);
 
-    [Header("Sound (비워 두면 임시 소리)")]
+    [Header("Sound (비워 두면 소리 없음)")]
     [SerializeField] AudioClip m_HammerClip;
     [SerializeField] AudioClip m_LiveClip;
+    [SerializeField, Tooltip("빈 약실에서 공이가 떨어지는 딸깍 소리. 실눈의 먹먹함을 받지 않아 또렷하게 들린다 (비우면 소리 없음)")] AudioClip m_DryFireClip;
     [SerializeField, Range(0f, 1f)] float m_Volume = 0.9f;
+    [SerializeField, Range(0f, 1f)] float m_DryFireVolume = 1f;
 
     Gun m_Gun;
     AudioSource m_Audio;
+    AudioSource m_DryFireAudio;
     Transform m_Marker;
     Renderer m_MarkerRenderer;
     MaterialPropertyBlock m_Block;
@@ -93,10 +96,14 @@ public class GunEffects : MonoBehaviour
         m_Audio.spatialBlend = 1f;
         m_Audio.minDistance = 0.5f;
         m_Audio.maxDistance = 15f;
-        if (m_HammerClip == null)
-            m_HammerClip = TempSounds.Hammer();
-        if (m_LiveClip == null)
-            m_LiveClip = TempSounds.Gunshot();
+
+        // 방아쇠 소리(공이치기·빈 약실)는 듣는 쪽 필터(실눈의 먹먹함)를 건너뛴다
+        m_DryFireAudio = gameObject.AddComponent<AudioSource>();
+        m_DryFireAudio.playOnAwake = false;
+        m_DryFireAudio.spatialBlend = 1f;
+        m_DryFireAudio.minDistance = 0.5f;
+        m_DryFireAudio.maxDistance = 15f;
+        m_DryFireAudio.bypassListenerEffects = true;
 
         if (m_Model != null)
         {
@@ -134,7 +141,9 @@ public class GunEffects : MonoBehaviour
 
     void OnHammerCocked()
     {
-        m_Audio.PlayOneShot(m_HammerClip, m_Volume * 0.6f);
+        // 방아쇠 쪽 소리라 빈 약실 소리와 같이 먹먹함을 받지 않는다
+        if (m_HammerClip != null)
+            m_DryFireAudio.PlayOneShot(m_HammerClip, m_Volume * 0.6f);
         Haptic(m_HammerHaptic);
     }
 
@@ -142,14 +151,17 @@ public class GunEffects : MonoBehaviour
     {
         if (!result.IsLive)
         {
-            // 빈 약실: 탄이 없으니 공이치기 소리 말고는 소리가 없다
+            // 빈 약실: 탄이 없으니 공이가 떨어지는 딸깍 소리만 난다
+            if (m_DryFireClip != null)
+                m_DryFireAudio.PlayOneShot(m_DryFireClip, m_DryFireVolume);
             Haptic(m_BlankHaptic);
             Kick(m_BlankKickAngle, m_BlankKickBack, m_BlankKickDuration);
             ShowMarker(result.Origin, m_BlankSize, m_BlankColor, m_BlankDuration);
             return;
         }
 
-        m_Audio.PlayOneShot(m_LiveClip, m_Volume);
+        if (m_LiveClip != null)
+            m_Audio.PlayOneShot(m_LiveClip, m_Volume);
         Haptic(m_LiveHaptic);
         Kick(m_LiveKickAngle, m_LiveKickBack, m_LiveKickDuration);
 
@@ -244,49 +256,5 @@ public class GunEffects : MonoBehaviour
         m_Model.SetLocalPositionAndRotation(
             m_ModelRestPosition + m_KickBackDirection * (m_KickBack * weight),
             rotation * m_ModelRestRotation);
-    }
-
-    /// <summary>효과음이 오기 전까지 쓰는 임시 소리. 코드로 파형을 만든다.</summary>
-    static class TempSounds
-    {
-        const int k_Rate = 44100;
-
-        public static AudioClip Hammer() => Make("TempHammer", 0.08f, 1, (t, rnd) =>
-            Click(t, 0f, 0.012f, 3200f, rnd) * 0.7f + Click(t, 0.035f, 0.01f, 2600f, rnd) * 0.5f);
-
-        // 탕: 짧은 저음 충격 + 길게 사라지는 잡음
-        public static AudioClip Gunshot() => Make("TempGunshot", 0.6f, 3, (t, rnd) =>
-        {
-            var noise = (float)(rnd.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t / 0.07f);
-            var thump = Mathf.Sin(2f * Mathf.PI * 70f * t) * Mathf.Exp(-t / 0.05f);
-            return noise * 0.8f + thump * 0.9f;
-        });
-
-        static float Click(float t, float start, float length, float frequency, System.Random rnd)
-        {
-            var local = t - start;
-            if (local < 0f || local > length * 4f)
-                return 0f;
-            var envelope = Mathf.Exp(-local / length);
-            var noise = (float)(rnd.NextDouble() * 2.0 - 1.0);
-            return (Mathf.Sin(2f * Mathf.PI * frequency * local) * 0.6f + noise * 0.4f) * envelope;
-        }
-
-        static AudioClip Make(string name, float seconds, int seed, System.Func<float, System.Random, float> wave)
-        {
-            var rnd = new System.Random(seed);
-            var samples = new float[Mathf.CeilToInt(seconds * k_Rate)];
-            var smoothed = 0f;
-            for (var i = 0; i < samples.Length; i++)
-            {
-                // 아주 약한 저역 통과로 거친 소리를 조금 누그러뜨린다
-                smoothed = Mathf.Lerp(smoothed, wave((float)i / k_Rate, rnd), 0.6f);
-                samples[i] = Mathf.Clamp(smoothed, -1f, 1f);
-            }
-
-            var clip = AudioClip.Create(name, samples.Length, 1, k_Rate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
     }
 }

@@ -474,6 +474,11 @@ MonoBehaviour:
   m_GestureGrace: 0.3
   m_CylinderHandle: {fileID: 74024760871121560}
   m_SpinPrompt: Press Grip to hold the cylinder
+  m_HandLoadDistance: 0.15
+  m_HandTouchDistance: 0.08
+  m_CylinderLoadDistance: 0.06
+  m_LoadCheckStep: 0.02
+  m_OpenCylinderPrompt: Flick your wrist left to open the cylinder
   m_PickUpPrompt: Press Grip to pick up
   m_RemoteFollowSharpness: 20
 --- !u!114 &7073576402882634514
@@ -508,10 +513,11 @@ MonoBehaviour:
   m_HammerHaptic: {x: 0.25, y: 0.04}
   m_BlankHaptic: {x: 0.6, y: 0.08}
   m_LiveHaptic: {x: 1, y: 0.25}
-  m_HammerClip: {fileID: 0}
-  m_BlankClip: {fileID: 0}
-  m_LiveClip: {fileID: 0}
+  m_HammerClip: {fileID: 8300000, guid: 71fba1afec47961448ae80b861e327f3, type: 3}
+  m_LiveClip: {fileID: 8300000, guid: bffc4f4c35d6be64c8c30c51b6a67688, type: 3}
+  m_DryFireClip: {fileID: 8300000, guid: 3f068e47b388b544894b7470e82d0772, type: 3}
   m_Volume: 0.9
+  m_DryFireVolume: 1
 --- !u!1 &4692846034436818445
 GameObject:
   m_ObjectHideFlags: 0

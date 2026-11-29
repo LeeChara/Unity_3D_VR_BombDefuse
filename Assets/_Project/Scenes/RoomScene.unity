@@ -2134,7 +2134,7 @@ MonoBehaviour:
   m_QuestionDelay: 1
   m_AnswerLineDelay: 1
   m_GunDelay: 0.5
-  m_UrgeDelay: 5
+  m_UrgeDelay: 7
   m_UrgeInterval: 7
   m_ShotResultDelay: 1
   m_HostReactionDuration: 1.5
@@ -2258,8 +2258,6 @@ MonoBehaviour:
   m_Voice: {fileID: 11400000, guid: c929906f96340ab42ac82300f0439a78, type: 2}
   m_VoiceSource: {fileID: 2085399056}
   m_VoiceTail: 0.3
-  m_TalkCue: {fileID: 8300000, guid: 7d23d485d882ec747b31353ec2e5e28c, type: 3}
-  m_TalkCueVolume: 0.6
   m_VoiceEffects: {fileID: 11400000, guid: 40541a171e59f9f4d8fbe4466572e643, type: 2}
   m_BaseDuration: 0.8
   m_SecondsPerCharacter: 0.08
@@ -2357,10 +2355,10 @@ MonoBehaviour:
   m_TargetStrength: 0.7
   m_TargetHeartRate: 100
   m_Gun: {fileID: 0}
-  m_SquintCloseTime: 2
+  m_SquintCloseTime: 4
   m_SquintOpenTime: 0.8
   m_SquintColor: {r: 0, g: 0, b: 0, a: 1}
-  m_SquintStrength: 0.97
+  m_SquintStrength: 0.85
   m_SquintClearAngle: 9
   m_SquintSoftAngle: 14
   m_Muffle: 1
@@ -2397,28 +2395,28 @@ MonoBehaviour:
     Ambient: {r: 0.12, g: 0.12, b: 0.12, a: 1}
     HostLightIntensity: 0
     WallDistance: 3.95
-    Music: {fileID: 0}
+    Music: {fileID: 8300000, guid: e14aa2cc3f9541c4ca6a7831d6e3c592, type: 3}
   - LightColor: {r: 1, g: 0.97, b: 0.92, a: 1}
     LightIntensity: 1.1
     Flicker: 0.45
     Ambient: {r: 0.07, g: 0.07, b: 0.07, a: 1}
     HostLightIntensity: 0
     WallDistance: 3.3
-    Music: {fileID: 0}
+    Music: {fileID: 8300000, guid: 95449271e1a82ca4ab59e6d15a8f154b, type: 3}
   - LightColor: {r: 0.85, g: 0.08, b: 0.06, a: 1}
     LightIntensity: 2
     Flicker: 0.3
     Ambient: {r: 0.08, g: 0.02, b: 0.02, a: 1}
     HostLightIntensity: 0
     WallDistance: 2.8
-    Music: {fileID: 0}
+    Music: {fileID: 8300000, guid: 528004f193c09d64b86c15c160ee27c0, type: 3}
   - LightColor: {r: 0.7, g: 0.02, b: 0.02, a: 1}
     LightIntensity: 0.7
     Flicker: 0.4
     Ambient: {r: 0.035, g: 0.005, b: 0.005, a: 1}
     HostLightIntensity: 6
     WallDistance: 2.35
-    Music: {fileID: 0}
+    Music: {fileID: 8300000, guid: 49713d9ded94162498f9e651330e955e, type: 3}
   m_TransitionTime: 2
   m_BlackoutTime: 2
   m_ShakeRoot: {fileID: 1514741897}
@@ -2436,10 +2434,12 @@ MonoBehaviour:
   m_TargetLightFade: 0.4
   m_MusicVolume: 0.6
   m_MusicFadeTime: 3
-  m_ShooterMusic: {fileID: 8300000, guid: 8a5b13f4580a6c742894aba1787321c8, type: 3}
+  m_LobbyMusic: {fileID: 8300000, guid: cc7fae6b51c6e4a42b2b919024e71d51, type: 3}
+  m_EndingMusic: {fileID: 8300000, guid: a1d84eeb28c5a8743b149acf5d3c0b51, type: 3}
+  m_ShooterMusic: {fileID: 8300000, guid: 1277616fefdc7bd40b992cac603b683d, type: 3}
   m_ShooterMusicVolume: 0.6
   m_ShooterMaxPitch: 1.3
-  m_Heartbeat: {fileID: 8300000, guid: ac6ab932fe43dac488b1d58f577ca1ff, type: 3}
+  m_Heartbeat: {fileID: 8300000, guid: 0f830500622499c4faca7e682b2d8924, type: 3}
   m_HeartbeatStartVolume: 0.15
   m_HeartbeatMaxVolume: 0.9
   m_HeartbeatMaxPitch: 1.6
@@ -11228,6 +11228,8 @@ MonoBehaviour:
   m_TopplePush: 12
   m_ContactGap: 0.04
   m_FallenAngularDamping: 8
+  m_FallSpin: 0.5
+  m_ToppledAngle: 80
 --- !u!4 &1522394649
 Transform:
   m_ObjectHideFlags: 0
@@ -14759,6 +14761,36 @@ Transform:
     type: 3}
   m_PrefabInstance: {fileID: 5595193570221415624}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2085399061
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2085399051}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce53313c1bb7da344b8bc1b608121967, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HostAnimator
+  m_Flow: {fileID: 294580879}
+  m_Voice: {fileID: 2085399056}
+  m_Spine: {fileID: 0}
+  m_Chest: {fileID: 0}
+  m_Neck: {fileID: 0}
+  m_Head: {fileID: 0}
+  m_LeftShoulder: {fileID: 0}
+  m_RightShoulder: {fileID: 0}
+  m_MaxYaw: 80
+  m_MaxPitch: 30
+  m_LookSpeed: 1.5
+  m_EventLookTime: 3
+  m_BreathPeriod: 5
+  m_BreathAngle: 0.8
+  m_ShoulderAngle: 0.5
+  m_SwayAngle: 0.3
+  m_TalkNodAngle: 2
+  m_TalkGain: 12
 --- !u!1001 &2103891298
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -16074,6 +16106,10 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 2085399056}
+    - targetCorrespondingSourceObject: {fileID: 7452022959036341022, guid: af6cd7b7743666e45a5ca1c30adec98a,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2085399061}
   m_SourcePrefab: {fileID: 100100000, guid: af6cd7b7743666e45a5ca1c30adec98a, type: 3}
 --- !u!1001 &6494981717428642932
 PrefabInstance:

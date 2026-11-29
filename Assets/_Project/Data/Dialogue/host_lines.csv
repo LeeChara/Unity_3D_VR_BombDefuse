@@ -38,7 +38,7 @@ penalty_announce,pa01,"자, 벌을 내릴 시간이다.",cold
 # gun_handover: 정답자 앞에 총이 나타날 때. {bullets} = 총에 든 총알 수
 gun_handover,gh01,총알은 {bullets}발. 더 넣고 싶으면 넣어도 좋다.,calm
 gun_handover,gh02,들어 있는 건 {bullets}발.,calm
-# shooter_urge: 총이 나오고 5초 동안 쏘지 않으면, 그 뒤로 7초마다 (임시 대사)
+# shooter_urge: 총이 나오고 7초 동안 쏘지 않으면, 그 뒤로 7초마다 (임시 대사)
 shooter_urge,su01,뭘 망설이지?,mocking
 shooter_urge,su02,쏴라.,cold
 # shot_blank_self: 사수가 자신을 쐈는데 공포탄일 때 바로. 한 번 더 쏠 수 있다는 것을 알려 준다

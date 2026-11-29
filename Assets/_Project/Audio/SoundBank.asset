@@ -73,6 +73,26 @@ MonoBehaviour:
     Delay: 0
     MinDistance: 0.5
     MaxDistance: 15
+  - EventName: walls_closing
+    Clips:
+    - {fileID: 8300000, guid: f4813adbbba961e409d22584a579fcff, type: 3}
+    Location: 0
+    Audience: 0
+    Volume: 1
+    PitchJitter: 0.05
+    Delay: 0
+    MinDistance: 0.5
+    MaxDistance: 15
+  - EventName: prop_toppled
+    Clips:
+    - {fileID: 8300000, guid: 09c8128d9251a3549af9439578c7850b, type: 3}
+    Location: 7
+    Audience: 0
+    Volume: 1
+    PitchJitter: 0.05
+    Delay: 0
+    MinDistance: 0.5
+    MaxDistance: 15
   - EventName: button_pressed
     Clips:
     - {fileID: 8300000, guid: 878cc06792e5ded4788fe16d5aa08a26, type: 3}
@@ -95,7 +115,7 @@ MonoBehaviour:
     MaxDistance: 15
   - EventName: gun_grabbed
     Clips:
-    - {fileID: 8300000, guid: 14dfc775b9f6d194faf5b708c1d9df14, type: 3}
+    - {fileID: 8300000, guid: 93a6ce186f18305428e093096a1d649b, type: 3}
     Location: 5
     Audience: 0
     Volume: 1
@@ -105,7 +125,7 @@ MonoBehaviour:
     MaxDistance: 15
   - EventName: cylinder_opened
     Clips:
-    - {fileID: 8300000, guid: abae5e6d45c0daf48a8acef2451f62cd, type: 3}
+    - {fileID: 8300000, guid: 04cd7741891741c49b7374ed06f6d285, type: 3}
     Location: 5
     Audience: 0
     Volume: 1
@@ -115,7 +135,7 @@ MonoBehaviour:
     MaxDistance: 15
   - EventName: bullet_inserted
     Clips:
-    - {fileID: 8300000, guid: be9f2395890cc1f4e8f3e8c64fc3deae, type: 3}
+    - {fileID: 8300000, guid: 4da61b22af56f72478cfdce0f427a3ab, type: 3}
     Location: 5
     Audience: 0
     Volume: 0.8
@@ -145,7 +165,7 @@ MonoBehaviour:
     MaxDistance: 15
   - EventName: shot_hit_opponent
     Clips:
-    - {fileID: 8300000, guid: 0fffc929ee0a82e47b462d2f296991e9, type: 3}
+    - {fileID: 8300000, guid: f843bf7704a617c4ea1eb1566795ccbd, type: 3}
     Location: 7
     Audience: 0
     Volume: 1
@@ -165,7 +185,7 @@ MonoBehaviour:
     MaxDistance: 15
   - EventName: shot_hit_self
     Clips:
-    - {fileID: 8300000, guid: 5a4c48e2010bd6340bc291464313c44d, type: 3}
+    - {fileID: 8300000, guid: 1cc06fda3ec012348a0b8a3dd73aa35c, type: 3}
     Location: 7
     Audience: 0
     Volume: 1
@@ -205,7 +225,7 @@ MonoBehaviour:
     MaxDistance: 15
   - EventName: player_won
     Clips:
-    - {fileID: 8300000, guid: 71a79b315e322c548b94e697cce16daa, type: 3}
+    - {fileID: 8300000, guid: 3cdaf583ec4152145ba43100d8050f1f, type: 3}
     Location: 0
     Audience: 0
     Volume: 1

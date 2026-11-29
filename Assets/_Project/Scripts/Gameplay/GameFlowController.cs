@@ -44,7 +44,7 @@ public class GameFlowController : MonoBehaviour
     [SerializeField, Min(0f), Tooltip("\"N번째 문제다\" 대사가 끝나고 문제가 나오기까지(초)")] float m_QuestionDelay = 1f;
     [SerializeField, Min(0f), Tooltip("퀴즈가 끝나고(정답·모두 오답·시간 초과) 진행자가 말하기까지(초). 그동안 버튼 색과 효과음으로 결과를 보여 준다")] float m_AnswerLineDelay = 1f;
     [SerializeField, Min(0f), Tooltip("\"기회를 주지\" 대사가 끝나고 총이 나오기까지(초)")] float m_GunDelay = 0.5f;
-    [SerializeField, Min(0f), Tooltip("총이 나오고 쏘지 않으면 진행자가 재촉하기까지(초)")] float m_UrgeDelay = 5f;
+    [SerializeField, Min(0f), Tooltip("총이 나오고 쏘지 않으면 진행자가 재촉하기까지(초)")] float m_UrgeDelay = 7f;
     [SerializeField, Min(1f), Tooltip("그 뒤로 재촉하는 간격(초)")] float m_UrgeInterval = 7f;
     [SerializeField, Min(0f), Tooltip("쏜 뒤 총을 치우기까지(초)")] float m_ShotResultDelay = 1f;
     [SerializeField, Min(0f), Tooltip("결과 브리핑 최소 시간(초)")] float m_HostReactionDuration = 1.5f;

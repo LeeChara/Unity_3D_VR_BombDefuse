@@ -47,6 +47,7 @@ public static class GameEventCatalog
         New("quiz_timeout", "아무도 못 맞히고 시간이 끝났을 때", "–", SoundLocation.QuizScreen),
         New("dread_changed", "아무도 못 맞혀 공포 단계가 올랐을 때 (양측 패널티)", "Count = 새 공포 단계 (1~3)", SoundLocation.Listener),
         New("walls_closing", "공포 단계가 올라 벽이 다가오기 시작할 때 (암전이 끝난 순간, 기기마다)", "Count = 새 공포 단계 (1~3)", SoundLocation.Listener, local: true),
+        New("prop_toppled", "벽에 밀린 키 큰 소품(철제 사물함, 선반)이 바닥에 쓰러진 순간 (기기마다)", "Position = 쓰러진 소품 위치", SoundLocation.EventPosition, local: true),
         New("button_pressed", "단말기 버튼을 누른 순간 (누른 기기에서만)", "Player, Count = 고른 번호", SoundLocation.Terminal, local: true),
 
         // 총 지급과 사수 턴
@@ -60,7 +61,7 @@ public static class GameEventCatalog
         New("gun_returned", "떨어뜨린 총이 테이블로 돌아왔을 때", "Player = 사수", null, fromShooter: true),
         New("shooter_timeout", "사수 턴 시간이 지나 총이 반납될 때", "Player = 사수", null),
 
-        // 사격 (공이치기·발사는 총의 GunEffects가 낸다. 빈 약실은 공이치기 소리만 난다)
+        // 사격 (공이치기·빈 약실 딸깍·발사는 총의 GunEffects가 낸다)
         New("hammer_cock", "방아쇠를 당긴 순간", "Player = 사수", null, fromShooter: true),
         New("shot_hit_opponent", "실탄이 상대에게 맞았을 때", "Player = 사수, Target = 대상, Part, Position = 맞은 지점", SoundLocation.EventPosition),
         New("shot_blank_opponent", "상대를 쐈는데 공포탄일 때", "Player = 사수, Target = 대상", null),

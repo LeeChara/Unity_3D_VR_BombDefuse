@@ -8,8 +8,9 @@ using UnityEngine.UI;
 /// 시야에 붙는 화면 효과. 이 기기 사람의 눈 앞에만 그린다.
 /// - 중상: 시야 가장자리가 붉게 어두워지고 심장박동처럼 뛴다 (자기 좌석의 <c>player_wounded</c>부터 새 게임까지).
 /// - 표적: 사수 턴 동안 총을 맞을 사람(<c>gun_handover</c>의 Target)이면 시야 가장자리가 어둡게 빨리 뛴다.
-/// - 사격 실눈·먹먹함: 총을 손에 쥔 동안(쥔 기기에서만) 위아래에서 검은 그라데이션이 서서히 내려와 실눈을 뜬 것처럼 가운데만 보이고,
-///   같은 속도로 귀가 먹먹해진다 (듣는 쪽 저역 필터). 놓으면 다시 뜨고 들린다.
+/// - 사격 실눈·먹먹함: 내 공격 턴이 되면(<c>gun_handover</c>의 사수가 이 기기 좌석) 총을 잡기 전부터, 그리고 총을 손에 쥔 동안
+///   위아래에서 검은 그라데이션이 서서히 내려와 실눈을 뜬 것처럼 가운데만 보이고, 같은 속도로 귀가 먹먹해진다 (듣는 쪽 저역 필터).
+///   턴이 끝나고 총을 놓으면 다시 뜨고 들린다.
 /// - 사망: 자기 좌석이 죽으면(<c>player_died</c>) 화면이 거의 검게 덮인다.
 /// - 엔딩: 승자가 정해지면(<c>player_won</c>) 가운데에 결과 글자를 띄운다. 상대가 나가면(<c>opponent_disconnected</c>) 그 사실도 적는다.
 /// - 인트로: 새 게임(<c>Seating</c>)은 검은 화면에서 서서히 밝아지며 시작한다. 로비로 돌아가면 화면을 걷는다.
@@ -36,10 +37,10 @@ public class ScreenEffects : MonoBehaviour
 
     [Header("사격 실눈·먹먹함")]
     [SerializeField, Tooltip("쏘는 총. 비우면 씬에서 찾는다")] Gun m_Gun;
-    [SerializeField, Min(0.01f), Tooltip("총을 잡은 뒤 눈이 다 가늘어질 때까지 시간(초)")] float m_SquintCloseTime = 2f;
+    [SerializeField, Min(0.01f), Tooltip("공격 턴이 시작된 뒤 눈이 다 가늘어질 때까지 시간(초)")] float m_SquintCloseTime = 4f;
     [SerializeField, Min(0.01f), Tooltip("총을 놓은 뒤 다시 눈을 뜨는 시간(초)")] float m_SquintOpenTime = 0.8f;
     [SerializeField] Color m_SquintColor = Color.black;
-    [SerializeField, Range(0f, 1f), Tooltip("가장 가늘게 떴을 때 위아래 덮개 불투명도")] float m_SquintStrength = 0.97f;
+    [SerializeField, Range(0f, 1f), Tooltip("가장 가늘게 떴을 때 위아래 덮개 불투명도")] float m_SquintStrength = 0.85f;
     [SerializeField, Range(1f, 45f), Tooltip("가늘게 떴을 때 시선 위아래로 맑게 남는 각도(도)")] float m_SquintClearAngle = 9f;
     [SerializeField, Range(1f, 45f), Tooltip("맑은 곳에서 완전히 검어질 때까지 그라데이션 각도(도)")] float m_SquintSoftAngle = 14f;
     [SerializeField, Tooltip("실눈과 함께 귀가 먹먹해지는지")] bool m_Muffle = true;
@@ -74,6 +75,7 @@ public class ScreenEffects : MonoBehaviour
     bool m_Wounded;
     float m_WoundWeight;
     bool m_Targeted;
+    bool m_MyShooterTurn;
     float m_TargetWeight;
     Coroutine m_FadeRoutine;
     bool m_OpponentLeft;
@@ -140,6 +142,7 @@ public class ScreenEffects : MonoBehaviour
                 break;
             case "gun_handover":
                 m_Targeted = gameEvent.Target == LocalSeat;
+                m_MyShooterTurn = gameEvent.Player == LocalSeat;
                 break;
             case "player_died" when gameEvent.Player == LocalSeat:
                 m_Wounded = false;
@@ -156,9 +159,12 @@ public class ScreenEffects : MonoBehaviour
 
     void OnStateChanged(GameState previous, GameState next)
     {
-        // 표적 표시는 총이 나와 있는 동안만
+        // 표적 표시와 공격 턴 실눈은 총이 나와 있는 동안만
         if (next != GameState.GunHandover && next != GameState.ShooterTurn)
+        {
             m_Targeted = false;
+            m_MyShooterTurn = false;
+        }
 
         switch (next)
         {
@@ -209,8 +215,8 @@ public class ScreenEffects : MonoBehaviour
         var color = m_Wounded ? m_WoundColor : Color.Lerp(m_WoundColor, m_TargetColor, m_TargetWeight);
         m_Vignette.color = new Color(color.r, color.g, color.b, Mathf.Max(woundAlpha, targetAlpha) * pulse);
 
-        // 이 기기의 손이 총을 쥐고 있는 동안 (상대 기기의 총은 잡을 수 없으므로 사수에게만 보인다)
-        var squinting = m_Gun != null && m_Gun.IsEquipped;
+        // 내 공격 턴이거나 이 기기의 손이 총을 쥐고 있는 동안 (상대 기기의 총은 잡을 수 없으므로 사수에게만 보인다)
+        var squinting = m_MyShooterTurn || (m_Gun != null && m_Gun.IsEquipped);
         m_SquintWeight = Mathf.MoveTowards(m_SquintWeight, squinting ? 1f : 0f, Time.deltaTime / (squinting ? m_SquintCloseTime : m_SquintOpenTime));
         UpdateSquint();
         UpdateMuffle(Mathf.SmoothStep(0f, 1f, m_SquintWeight));
@@ -240,7 +246,8 @@ public class ScreenEffects : MonoBehaviour
         var open = k_CanvasSize * 0.5f * 1000f;
         var closed = Mathf.Tan(m_SquintClearAngle * Mathf.Deg2Rad) * k_CanvasDistance * 1000f;
         var edge = Mathf.Lerp(open, closed, weight);
-        var color = new Color(m_SquintColor.r, m_SquintColor.g, m_SquintColor.b, m_SquintStrength * Mathf.Clamp01(weight * 2f));
+        // 진하기도 내려오는 정도를 그대로 따라가서 한 번에 어두워지지 않는다
+        var color = new Color(m_SquintColor.r, m_SquintColor.g, m_SquintColor.b, m_SquintStrength * weight);
         m_SquintTop.rectTransform.anchoredPosition = new Vector2(0f, edge);
         m_SquintBottom.rectTransform.anchoredPosition = new Vector2(0f, -edge);
         m_SquintTop.color = color;
