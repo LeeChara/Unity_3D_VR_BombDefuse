@@ -56,6 +56,8 @@ public class DreadAtmosphere : MonoBehaviour
     [Header("Music")]
     [SerializeField, Range(0f, 1f)] float m_MusicVolume = 0.6f;
     [SerializeField, Min(0.01f), Tooltip("배경음이 넘어가는 시간(초)")] float m_MusicFadeTime = 3f;
+    [SerializeField, Tooltip("로비(메인 메뉴)에서 나오는 곡 (반복). 비우면 0단계 배경음")] AudioClip m_LobbyMusic;
+    [SerializeField, Tooltip("승패가 갈린 뒤(GameOver) 로비로 돌아가기 전까지 나오는 곡. 비우면 단계 배경음이 그대로")] AudioClip m_EndingMusic;
     [SerializeField, FormerlySerializedAs("m_TensionLayer"), Tooltip("총 지급·사수 턴 동안 단계 배경음 대신 나오는 곡 (반복). 비우면 단계 배경음이 그대로")] AudioClip m_ShooterMusic;
     [SerializeField, FormerlySerializedAs("m_TensionVolume"), Range(0f, 1f)] float m_ShooterMusicVolume = 0.6f;
     [SerializeField, Tooltip("사수 턴이 끝날 무렵 사격 배경음 속도 (1 = 그대로)")] float m_ShooterMaxPitch = 1.3f;
@@ -105,6 +107,7 @@ public class DreadAtmosphere : MonoBehaviour
     float m_ShooterLevel;
     float m_SilenceUntil;
     float m_Duck = 1f;
+    bool m_InLobby;
 
     public int CurrentLevel => m_Level;
 
@@ -138,6 +141,7 @@ public class DreadAtmosphere : MonoBehaviour
         }
 
         m_FlickerSeed = UnityEngine.Random.value * 100f;
+        m_InLobby = m_Flow == null || m_Flow.StateMachine.Current == GameState.Lobby;
         SetLevel(0, true);
 
         if (m_Flow != null)
@@ -185,7 +189,13 @@ public class DreadAtmosphere : MonoBehaviour
     void OnStateChanged(GameState previous, GameState next)
     {
         if (next == GameState.Seating || next == GameState.Lobby)
-            SetLevel(0, true);
+        {
+            // 로비 곡과 0단계 배경음 사이, 엔딩 곡에서 로비 곡으로는 겹쳐 넘어간다
+            m_InLobby = next == GameState.Lobby;
+            SetLevel(0, true, fadeMusic: true);
+        }
+        else if (next == GameState.GameOver && m_EndingMusic != null)
+            PlayMusic(m_EndingMusic, false);
 
         var shooterPhase = next == GameState.GunHandover || next == GameState.ShooterTurn;
         if (shooterPhase && !m_ShooterPhase)
@@ -196,8 +206,9 @@ public class DreadAtmosphere : MonoBehaviour
     /// <summary>배경음을 잠깐 죽인다. 이미 정적 중이면 더 긴 쪽으로.</summary>
     public void Silence(float duration) => m_SilenceUntil = Mathf.Max(m_SilenceUntil, Time.time + duration);
 
-    /// <summary>단계를 바꾼다. immediately면 바로 (벽도 제자리로), 아니면 천천히 넘어간다 (단계가 오를 때는 방이 흔들리고 조명이 잠깐 꺼진다).</summary>
-    public void SetLevel(int level, bool immediately)
+    /// <summary>단계를 바꾼다. immediately면 바로 (벽도 제자리로), 아니면 천천히 넘어간다 (단계가 오를 때는 방이 흔들리고 조명이 잠깐 꺼진다).
+    /// fadeMusic이면 immediately여도 배경음은 겹쳐 넘어간다.</summary>
+    public void SetLevel(int level, bool immediately, bool fadeMusic = false)
     {
         if (m_Levels == null || m_Levels.Length == 0)
             return;
@@ -231,7 +242,7 @@ public class DreadAtmosphere : MonoBehaviour
         }
 
         if (changed || immediately)
-            PlayMusic(target.Music, immediately);
+            PlayMusic(m_InLobby && m_LobbyMusic != null ? m_LobbyMusic : target.Music, immediately && !fadeMusic);
         Apply();
         ApplyWalls(immediately);
     }

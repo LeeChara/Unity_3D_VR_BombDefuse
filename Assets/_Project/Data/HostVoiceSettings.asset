@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe3e08880b9091e4daedf2385af512ec, type: 3}
-  m_Name: HostVoiceSettings
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HostVoiceSettings
-  Pitch: 1
+  Pitch: 0.85
   LowPassHz: 22000
   HighPassHz: 10
   Distortion: 0
@@ -22,4 +22,4 @@ MonoBehaviour:
   Echo: 0
   EchoDelayMs: 180
   EchoDecay: 0.4
-  Reverb: 0
+  Reverb: 7
