@@ -10529,6 +10529,7 @@ GameObject:
   - component: {fileID: 1377268016}
   - component: {fileID: 1377268017}
   - component: {fileID: 1377268018}
+  - component: {fileID: 1377268019}
   m_Layer: 0
   m_Name: LanSessionPanel
   m_TagString: Untagged
@@ -10604,6 +10605,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainMenu
   m_Flow: {fileID: 294580879}
   m_VolumeLabel: {fileID: 878454693}
+--- !u!114 &1377268019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1377268015}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b43981d9cf2418544b6aa8070d1a5024, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MainMenuTheme
 --- !u!1 &1386220870 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 5167925059111895691, guid: f6336ac4ac8b4d34bc5072418cdc62a0,

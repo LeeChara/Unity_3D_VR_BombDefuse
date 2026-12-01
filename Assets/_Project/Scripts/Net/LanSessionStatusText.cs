@@ -37,5 +37,12 @@ public class LanSessionStatusText : MonoBehaviour
 
     void OnChanged(string _) => Refresh();
 
-    void Refresh() => m_Text.text = m_Voice != null ? $"{m_Session.Status}\n{m_Voice.Status}" : m_Session.Status;
+    void Refresh()
+    {
+        var status = m_Session.Status;
+        // 메뉴 테마가 방 코드를 따로 크게 보여 주면 상태 문구에서는 코드 줄을 뺀다
+        if (MainMenuTheme.ShowsRoomCode)
+            status = string.Join("\n", System.Array.FindAll(status.Split('\n'), line => !line.StartsWith("방 코드")));
+        m_Text.text = m_Voice != null ? $"{status}\n{m_Voice.Status}" : status;
+    }
 }

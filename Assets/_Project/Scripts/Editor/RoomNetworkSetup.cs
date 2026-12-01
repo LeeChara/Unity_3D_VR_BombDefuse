@@ -434,7 +434,7 @@ public static class RoomNetworkSetup
             }
 
             PlaceButton(panel, "HOST", "방 만들기", "트리거를 눌러 방 만들기", new Vector2(-0.28f, 0.02f), 0.24f);
-            PlaceButton(panel, "JOIN", "참가하기", "트리거를 눌러 같은 와이파이의 방에 참가", new Vector2(0f, 0.02f), 0.24f);
+            PlaceButton(panel, "JOIN", "참가하기", "트리거를 눌러 방 코드 입력", new Vector2(0f, 0.02f), 0.24f);
             PlaceButton(panel, "LEAVE", "나가기", "트리거를 눌러 방에서 나가기", new Vector2(0.28f, 0.02f), 0.24f);
             PlaceButton(panel, "START", "시작", "트리거를 눌러 게임 시작", new Vector2(-0.14f, -0.16f), 0.52f);
             PlaceButton(panel, "MIC", "마이크 끄기", "트리거를 눌러 마이크 끄기", new Vector2(0.28f, -0.16f), 0.24f);
@@ -455,6 +455,13 @@ public static class RoomNetworkSetup
         {
             menu = Undo.AddComponent<MainMenu>(panelObject);
             log.Add("Added MainMenu to LanSessionPanel");
+        }
+
+        // 진행자 테마(나무판·놋쇠·빛나는 코드)는 Play 때 MainMenuTheme이 입힌다
+        if (panel.GetComponent<MainMenuTheme>() == null)
+        {
+            Undo.AddComponent<MainMenuTheme>(panelObject);
+            log.Add("Added MainMenuTheme to LanSessionPanel");
         }
 
         var menuSerialized = new SerializedObject(menu);
