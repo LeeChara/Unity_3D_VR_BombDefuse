@@ -93,6 +93,30 @@ MonoBehaviour:
     Delay: 0
     MinDistance: 0.5
     MaxDistance: 15
+  - EventName: prop_hit_heavy
+    Clips:
+    - {fileID: 8300000, guid: 7c84525c201884d40a88cb45e8405d2f, type: 3}
+    - {fileID: 8300000, guid: 8c414bb1725899244a47ba0530bb18d0, type: 3}
+    - {fileID: 8300000, guid: bf56f2d9854fc7e4686cf5f97a08d21a, type: 3}
+    Location: 7
+    Audience: 0
+    Volume: 1
+    PitchJitter: 0.1
+    Delay: 0
+    MinDistance: 1
+    MaxDistance: 15
+  - EventName: prop_hit_light
+    Clips:
+    - {fileID: 8300000, guid: 0cb1b601a2ee28049a8b3ddeeb09c893, type: 3}
+    - {fileID: 8300000, guid: 2f46c05cca5472a4aa31815e40fe128a, type: 3}
+    - {fileID: 8300000, guid: 1b35f6759c4c78340b4b3bec57f806db, type: 3}
+    Location: 7
+    Audience: 0
+    Volume: 0.7
+    PitchJitter: 0.1
+    Delay: 0
+    MinDistance: 1
+    MaxDistance: 15
   - EventName: button_pressed
     Clips:
     - {fileID: 8300000, guid: 878cc06792e5ded4788fe16d5aa08a26, type: 3}

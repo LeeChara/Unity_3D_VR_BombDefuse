@@ -33,6 +33,8 @@
 | | 공포 단계 상승 (낮게 울리는 환경음, 예: 둥-) | `dread_changed` | 전체 | 완료 |
 | | 벽이 다가오는 소리 (무거운 벽이 바닥을 긁으며 밀려옴, 약 4초. 천천히 출발해 천천히 멈춤) | `walls_closing` (암전이 끝나고 벽이 움직이기 시작할 때) | 전체 | 완료 |
 | | 철제 사물함이 쾅 하고 쓰러지는 소리 | `prop_toppled` (키 큰 소품이 바닥에 쓰러진 순간, 소품마다) | 공간 음향 (쓰러진 자리) | 완료 |
+| | 무거운 소품이 부딪히는 소리 (3개 무작위) | `prop_hit_heavy` (부딪힌 세기만큼 크게) | 공간 음향 (부딪힌 자리) | 완료 |
+| | 가벼운 소품이 부딪히는 소리 (3개 무작위) | `prop_hit_light` (부딪힌 세기만큼 크게) | 공간 음향 (부딪힌 자리) | 완료 |
 | 총 | 총 놓이는 소리 | `gun_handover` | 총 위치 | 완료 |
 | | 총 잡기 | `gun_grabbed` | 잡은 사람 기기에서 바로 | 완료 |
 | | 실린더 열림 | `cylinder_opened` | 총 | 완료 |
@@ -47,6 +49,7 @@
 | | 장전 + 실린더 회전 | `reload` | 진행자 위치 | 완료 |
 | 상태 | 비명 | `player_hurt` (몸통·팔을 맞고 살아 있을 때) | 맞은 사람 위치 | 완료 |
 | | 숨찬 소리, 심장박동 (약 7초) | `player_wounded` | 맞은 사람 기기에서만 | 완료 |
+| | 귀 울림 '삐-' (약 5초, 서서히 사라짐) | 실탄을 쏜 순간, 쏜 사람만. `ScreenEffects` → `Ringing Clip` 칸 (`Audio/EarRinging.wav`) | 쏜 사람 귀에서 바로 (먹먹함 없이) | 완료 |
 | | 정적 (배경음을 잠깐 죽임) | `player_died`, 방아쇠(`hammer_cock`) | 전체 | 코드로 처리 (파일 필요 없음) |
 
 - 총 소리 3개(공이치기·발사·빈 약실)는 연결 창의 "총 소리" 탭에서 `gun_hammer`, `gun_fire`, `gun_dry_fire`를 연결했다. 비우면 그 소리는 나지 않는다.
@@ -62,7 +65,8 @@
 |---|---|---|
 | 로비 대기 음악 (반복) | `Lobby`. 착석하면 0단계 배경음으로 겹쳐 넘어간다. `DreadAtmosphere` → `Lobby Music` 칸 (`Audio/Music/LobbyMusic.wav`, 우주 공간처럼 울리는 낮은 드론) | 완료 |
 | 사격 배경음 (반복) | 총 지급·사수 턴 동안 단계 배경음 대신 나오고 점점 빨라진다. GameFlow의 `DreadAtmosphere` → `Shooter Music` 칸 (`Audio/Music/ShooterMusic.wav`, 8초, 1초마다 북소리) | 완료 |
-| 심장박동 (반복, 한 번 뛰는 길이) | 사수 턴 동안 점점 커지고 빨라진다. `DreadAtmosphere` → `Heartbeat` 칸 (`Audio/Heartbeat.wav`) | 완료 |
+| 심장박동 (반복, 한 번 뛰는 길이) | 사수 턴 동안 점점 커지고 빨라진다 (0.5 → 1, 사수 기기는 0.8배). `DreadAtmosphere` → `Heartbeat` 칸 (`Audio/Heartbeat.wav`) | 완료 |
+| 숨이 막혀 가쁜 호흡 (반복, 20초, 2.5초에 한 번) | 사수 턴 동안 양쪽 모두 점점 커지고 빨라진다 (0.35 → 0.8). `DreadAtmosphere` → `Breathing` 칸 (`Audio/Breathing.wav`, Mirelo) | 완료 |
 | 공포 단계별 배경음 (단계 0~3, 반복) | 공포 단계가 바뀔 때 겹쳐 넘어감. `DreadAtmosphere` → Levels의 `Music` 칸 (`Audio/Music/Dread0~3.wav`, 약 20초). 단계가 오를수록 파일 자체를 3dB씩 크게 만들었다 | 완료 |
 | 엔딩 음악 | 승패가 갈린 뒤(`GameOver`, 승리 대사 동안 최소 3초) 나오고 로비 곡으로 겹쳐 넘어간다. `DreadAtmosphere` → `Ending Music` 칸 (`Audio/Music/EndingMusic.wav`, 귀 울림 + 낮은 드론) | 완료 |
 
@@ -121,10 +125,10 @@
 |---|---|---|---|
 | 리볼버, 탄피 | 에셋 스토어 `Reichsrevolver M-1879` | – | 완료 |
 | 여분 총알 | 임시 모양 (`Prefabs/SpareBullet`) | 리볼버 탄과 맞는 총알 하나. 손으로 집기 좋은 크기 | 임시 |
-| 의자 | 큐브 (`Prefabs/Chair(Cube)`) | 의자 모델 (앉는 높이 맞춤) | 임시 |
-| 테이블 | 큐브 (`Prefabs/Table(Cube)`) | 테이블 모델. 위에 총과 여분 총알이 놓인다 | 임시 |
-| 퀴즈 화면 | 임시 (`Prefabs/QuizDisplay`) | 문제와 선택지 4개를 띄우는 화면 | 임시 |
-| 버튼 단말기 | 임시 (`Prefabs/Terminal`) | 버튼 4개(A~D)가 달린 단말기. 좌석마다 하나 | 임시 |
+| 의자 | 모델 `Models/Chair_Model` (접이식 철제 의자, 높이 0.9m). 좌석 큐브 안에 넣고 큐브 모양만 숨김 (앉기 충돌체·`Seat`는 큐브 그대로) | 의자 모델 (앉는 높이 맞춤) | 완료 |
+| 테이블 | 책상 모델 `Models/Desk_Model` 2개(`Desk_P1`, `Desk_P2`)를 서랍 쪽이 각 플레이어를 보게 맞붙임 (각 폭 1.5m·깊이 0.77m·높이 0.8m, 가운데 3cm 겹침). 충돌체는 `Table(Cube)` 그대로 | 테이블 모델. 위에 총과 여분 총알이 놓인다 | 완료 |
+| 퀴즈 화면 | 임시 (`Prefabs/QuizDisplay`). 받은 천장 거치형 모델(`Models/QuizDisplay_Model`)은 써 보고 되돌림. 판은 그림자를 만들지 않음 (천장 조명 바로 아래라 테이블을 가림) | 문제와 선택지 4개를 띄우는 화면 | 임시 |
+| 버튼 단말기 | 모델 `Models/Terminal_Model` (60×26cm, 높이 약 19cm). 책상 상판에 13cm 묻어 판은 상판 높이, 버튼만 튀어나옴. 색 버튼 부품을 `Button_A~D` 아래로 옮겨 누름·정답 색을 그대로 씀. 플레이어 기준 왼쪽부터 빨강 A·파랑 B·노랑 C·초록 D | 버튼 4개(A~D)가 달린 단말기. 좌석마다 하나 | 완료 |
 | 진행자 | 모델 `Models/Host_Model` (뼈대 있음, `Prefabs/Host`에 적용) | 진행자 모델 + 기본 애니메이션 (서 있기, 고개 돌리기, 말하기) | 모델 완료, 애니메이션 필요 |
-| 플레이어 몸 | 마네킹 (`Prefabs/TestMannequin`), 머리·손 상자와 몸통·팔 캡슐 아바타 (`Prefabs/NetworkPlayer`) | 머리·몸통·팔 부위가 나뉜 몸 (명중 판정용). 눈가리개 | 임시 |
+| 플레이어 몸 | 상대 아바타는 좌석별 전신 모델 (`Models/Player1_Model`, `Player2_Model`, `AvatarModel`). 내 몸(1인칭)도 같은 모델(머리·팔 숨김, 몸통·다리만). 혼자 시험용 마네킹(`Prefabs/TestMannequin`)은 캡슐 | 머리·몸통·팔 부위가 나뉜 몸 (명중 판정용) | 완료 |
 | 방 | 회색 박스 바닥·벽 | 방 공간 (조명은 공포 단계로 바뀐다) | 임시 |

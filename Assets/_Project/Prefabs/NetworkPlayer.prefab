@@ -521,6 +521,7 @@ GameObject:
   - component: {fileID: 4938566960641629260}
   - component: {fileID: 5947926457864307593}
   - component: {fileID: 7350613659942970639}
+  - component: {fileID: 8166369188745833550}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Untagged
@@ -627,6 +628,31 @@ MonoBehaviour:
     ShoulderWidth: 0.18
     ShoulderBack: 0.06
     Radius: 0.05
+    ShapeHandGap: 0
+    StumpLength: 0.22
+--- !u!114 &8166369188745833550
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7273901808398598114}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22e6c09e4edfefa48b1da248ce6445e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AvatarModel
+  m_SeatModels:
+  - {fileID: 919132149155446097, guid: 2dc8afef217c3b243adf31fa84f8d784, type: 3}
+  - {fileID: 919132149155446097, guid: 3191d5a6914cd09469a5a32da6d10237, type: 3}
+  m_Head: {fileID: 920013895987282475}
+  m_LeftHand: {fileID: 5581957464898280385}
+  m_RightHand: {fileID: 8317332812428528259}
+  m_Scale: 1.7
+  m_HipBack: 0.08
+  m_MaxArmStretch: 1.8
+  m_ElbowHint: {x: 1, y: 0.6, z: 0.4}
+  m_PreviewSeat: 0
 --- !u!1 &7558333426619838773
 GameObject:
   m_ObjectHideFlags: 0

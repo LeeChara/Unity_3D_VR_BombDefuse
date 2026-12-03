@@ -81,13 +81,23 @@ public class QuizButton : TriggerInteraction
         m_Renderers = GetComponentsInChildren<Renderer>();
         m_Block = new MaterialPropertyBlock();
 
-        // 버튼 모양(메시)의 크기로 직접 누르는 범위를 잡는다. 반지름은 가로, 윗면은 중심에서 위로
-        if (TryGetComponent<MeshFilter>(out var meshFilter) && meshFilter.sharedMesh != null)
+        // 보이는 버튼 모양(켜진 렌더러)의 크기로 직접 누르는 범위를 잡는다. 반지름은 가로, 윗면은 중심에서 위로
+        var found = false;
+        var bounds = new Bounds();
+        foreach (var r in m_Renderers)
         {
-            var extents = meshFilter.sharedMesh.bounds.extents;
-            var scale = transform.lossyScale;
-            m_PokeRadius = Mathf.Max(extents.x * scale.x, extents.z * scale.z);
-            m_PokeTop = extents.y * scale.y;
+            if (!r.enabled)
+                continue;
+            if (found)
+                bounds.Encapsulate(r.bounds);
+            else
+                bounds = r.bounds;
+            found = true;
+        }
+        if (found)
+        {
+            m_PokeRadius = Mathf.Max(bounds.extents.x, bounds.extents.z);
+            m_PokeTop = Vector3.Dot(bounds.center - transform.position, transform.up) + bounds.extents.y;
         }
     }
 

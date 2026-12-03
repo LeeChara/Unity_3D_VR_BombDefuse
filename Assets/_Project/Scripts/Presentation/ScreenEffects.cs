@@ -10,7 +10,9 @@ using UnityEngine.UI;
 /// - 표적: 사수 턴 동안 총을 맞을 사람(<c>gun_handover</c>의 Target)이면 시야 가장자리가 어둡게 빨리 뛴다.
 /// - 사격 실눈·먹먹함: 내 공격 턴이 되면(<c>gun_handover</c>의 사수가 이 기기 좌석) 총을 잡기 전부터, 그리고 총을 손에 쥔 동안
 ///   위아래에서 검은 그라데이션이 서서히 내려와 실눈을 뜬 것처럼 가운데만 보이고, 같은 속도로 귀가 먹먹해진다 (듣는 쪽 저역 필터).
+///   총을 잡은 순간에는 짧은 시간(<c>Squint Grab Time</c>) 안에 다 가늘어진다.
 ///   턴이 끝나고 총을 놓으면 다시 뜨고 들린다.
+/// - 쏜 뒤 여운: 실탄을 쏜 사람은 시야가 뿌옇게 바래고, 총을 놓아도 실눈이 남았다가 몇 초에 걸쳐 걷히며, 쏜 직후 귀가 '삐-' 울린다.
 /// - 사망: 자기 좌석이 죽으면(<c>player_died</c>) 화면이 거의 검게 덮인다.
 /// - 엔딩: 승자가 정해지면(<c>player_won</c>) 가운데에 결과 글자를 띄운다. 상대가 나가면(<c>opponent_disconnected</c>) 그 사실도 적는다.
 /// - 인트로: 새 게임(<c>Seating</c>)은 검은 화면에서 서서히 밝아지며 시작한다. 로비로 돌아가면 화면을 걷는다.
@@ -37,7 +39,8 @@ public class ScreenEffects : MonoBehaviour
 
     [Header("사격 실눈·먹먹함")]
     [SerializeField, Tooltip("쏘는 총. 비우면 씬에서 찾는다")] Gun m_Gun;
-    [SerializeField, Min(0.01f), Tooltip("공격 턴이 시작된 뒤 눈이 다 가늘어질 때까지 시간(초)")] float m_SquintCloseTime = 4f;
+    [SerializeField, Min(0.01f), Tooltip("공격 턴이 시작된 뒤 (총을 잡기 전) 눈이 다 가늘어질 때까지 시간(초)")] float m_SquintCloseTime = 4f;
+    [SerializeField, Min(0.01f), Tooltip("총을 잡은 순간부터 눈이 다 가늘어질 때까지 시간(초). 잡자마자 효과가 들어오게 짧게")] float m_SquintGrabTime = 0.3f;
     [SerializeField, Min(0.01f), Tooltip("총을 놓은 뒤 다시 눈을 뜨는 시간(초)")] float m_SquintOpenTime = 0.8f;
     [SerializeField] Color m_SquintColor = Color.black;
     [SerializeField, Range(0f, 1f), Tooltip("가장 가늘게 떴을 때 위아래 덮개 불투명도")] float m_SquintStrength = 0.85f;
@@ -46,6 +49,14 @@ public class ScreenEffects : MonoBehaviour
     [SerializeField, Tooltip("실눈과 함께 귀가 먹먹해지는지")] bool m_Muffle = true;
     [SerializeField, Range(100f, 5000f), Tooltip("가장 먹먹할 때 남는 소리 높이(Hz). 낮을수록 더 막힌 소리")] float m_MuffleCutoff = 700f;
     [SerializeField, Range(1f, 5f), Tooltip("막힌 소리 끝이 울리는 정도")] float m_MuffleResonance = 1.2f;
+
+    [Header("쏜 뒤 여운 (쏜 사람만)")]
+    [SerializeField, Range(0f, 1f), Tooltip("실탄을 쏜 직후 남는 실눈 정도 (1 = 가장 가늘게)")] float m_AfterShotSquint = 0.7f;
+    [SerializeField, Min(0.01f), Tooltip("쏜 뒤 남은 실눈·뿌연 막이 다 걷힐 때까지 시간(초)")] float m_AfterShotDuration = 6f;
+    [SerializeField, Tooltip("쏜 직후 시야를 덮는 뿌연 막 색")] Color m_HazeColor = new Color(0.8f, 0.78f, 0.74f, 1f);
+    [SerializeField, Range(0f, 1f), Tooltip("쏜 순간 뿌연 막 불투명도 (걷히면서 옅어진다)")] float m_HazeStrength = 0.55f;
+    [SerializeField, Tooltip("쏜 직후 귀 울림 (Audio/EarRinging). 먹먹함 필터를 받지 않는다")] AudioClip m_RingingClip;
+    [SerializeField, Range(0f, 1f)] float m_RingingVolume = 0.6f;
 
     [Header("사망·인트로")]
     [SerializeField] Color m_DeathColor = new Color(0.08f, 0f, 0f, 1f);
@@ -65,11 +76,14 @@ public class ScreenEffects : MonoBehaviour
     const float k_TextDistance = 1.2f;
 
     Image m_Vignette;
+    Image m_Haze;
     Image m_Fade;
     Image m_SquintTop;
     Image m_SquintBottom;
     float m_SquintWeight;
     AudioLowPassFilter m_MuffleFilter;
+    float m_AfterShotWeight;
+    AudioSource m_RingingAudio;
     TMP_Text m_ResultText;
     GameObject m_ResultPanel;
     bool m_Wounded;
@@ -93,6 +107,9 @@ public class ScreenEffects : MonoBehaviour
 
         var overlay = CreateCanvas("ScreenEffects", eye, k_CanvasDistance, -1);
         m_Vignette = CreateImage(overlay, "Vignette", CreateVignetteSprite());
+        // 쏜 뒤 뿌연 막은 실눈 덮개 아래에 그린다 (가늘게 뜬 눈 사이로 뿌옇게 보이게)
+        m_Haze = CreateImage(overlay, "Haze", null);
+        m_Haze.enabled = false;
         var lid = CreateSquintSprite();
         m_SquintTop = CreateSquintImage(overlay, "SquintTop", lid, false);
         m_SquintBottom = CreateSquintImage(overlay, "SquintBottom", lid, true);
@@ -114,6 +131,17 @@ public class ScreenEffects : MonoBehaviour
             m_MuffleFilter.enabled = false;
         }
 
+        // 귀 울림은 머릿속 소리라 귀 앞에서 바로, 먹먹함 필터 없이 낸다.
+        // 카메라에는 먹먹함 필터가 붙어 있어서 (같은 오브젝트의 필터는 그 소리에도 걸린다) 따로 자식을 만든다
+        var ringing = new GameObject("EarRinging");
+        ringing.transform.SetParent(eye, false);
+        m_RingingAudio = ringing.AddComponent<AudioSource>();
+        m_RingingAudio.playOnAwake = false;
+        m_RingingAudio.spatialBlend = 0f;
+        m_RingingAudio.bypassListenerEffects = true;
+        if (m_Gun != null)
+            m_Gun.Fired += OnFired;
+
         var result = CreateCanvas("EndingText", eye, k_TextDistance, 1);
         m_ResultPanel = result.gameObject;
         m_ResultText = CreateText(result);
@@ -129,6 +157,23 @@ public class ScreenEffects : MonoBehaviour
         if (m_Flow != null)
             m_Flow.StateMachine.StateChanged -= OnStateChanged;
         GameEvents.Raised -= OnEvent;
+        if (m_Gun != null)
+            m_Gun.Fired -= OnFired;
+    }
+
+    // 실탄을 쏜 사람(이 기기의 공격 턴이거나 이 기기가 총을 쥔 상태)만 쏜 뒤 실눈이 조금 남고 귀가 울린다
+    void OnFired(Gun.ShotResult result)
+    {
+        if (!result.IsLive || !(m_MyShooterTurn || m_Gun.IsEquipped))
+            return;
+        m_AfterShotWeight = 1f;
+        if (m_RingingClip != null)
+        {
+            m_RingingAudio.Stop();
+            m_RingingAudio.clip = m_RingingClip;
+            m_RingingAudio.volume = m_RingingVolume;
+            m_RingingAudio.Play();
+        }
     }
 
     int LocalSeat => m_Flow != null ? m_Flow.LocalSeat : 1;
@@ -185,6 +230,9 @@ public class ScreenEffects : MonoBehaviour
     {
         m_Wounded = false;
         m_OpponentLeft = false;
+        m_AfterShotWeight = 0f;
+        if (m_RingingAudio != null)
+            m_RingingAudio.Stop();
         m_ResultPanel.SetActive(false);
     }
 
@@ -216,8 +264,20 @@ public class ScreenEffects : MonoBehaviour
         m_Vignette.color = new Color(color.r, color.g, color.b, Mathf.Max(woundAlpha, targetAlpha) * pulse);
 
         // 내 공격 턴이거나 이 기기의 손이 총을 쥐고 있는 동안 (상대 기기의 총은 잡을 수 없으므로 사수에게만 보인다)
-        var squinting = m_MyShooterTurn || (m_Gun != null && m_Gun.IsEquipped);
-        m_SquintWeight = Mathf.MoveTowards(m_SquintWeight, squinting ? 1f : 0f, Time.deltaTime / (squinting ? m_SquintCloseTime : m_SquintOpenTime));
+        var holding = m_Gun != null && m_Gun.IsEquipped;
+        var squinting = m_MyShooterTurn || holding;
+        // 쏜 뒤에는 총을 놓아도 실눈이 조금 남았다가 서서히 걷힌다 (먹먹함도 그만큼 조금 남는다)
+        m_AfterShotWeight = Mathf.MoveTowards(m_AfterShotWeight, 0f, Time.deltaTime / m_AfterShotDuration);
+        var afterShot = m_AfterShotSquint * m_AfterShotWeight;
+        // 뿌연 막: 쏜 순간 가장 진하고 처음에 빨리, 뒤로 갈수록 천천히 걷힌다
+        var haze = m_HazeStrength * m_AfterShotWeight * m_AfterShotWeight;
+        m_Haze.enabled = haze > 0.001f;
+        m_Haze.color = new Color(m_HazeColor.r, m_HazeColor.g, m_HazeColor.b, haze);
+        var squintTarget = squinting ? 1f : afterShot;
+        if (m_SquintWeight > squintTarget)
+            m_SquintWeight = Mathf.Max(squintTarget, m_SquintWeight - Time.deltaTime / m_SquintOpenTime);
+        else
+            m_SquintWeight = Mathf.MoveTowards(m_SquintWeight, squintTarget, Time.deltaTime / (holding ? m_SquintGrabTime : squinting ? m_SquintCloseTime : m_SquintOpenTime));
         UpdateSquint();
         UpdateMuffle(Mathf.SmoothStep(0f, 1f, m_SquintWeight));
     }

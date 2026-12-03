@@ -29,6 +29,14 @@ public class RoomProps : MonoBehaviour
     [SerializeField, Min(0.1f), Tooltip("키 큰 소품이 넘어가는 최대 회전 속도(rad/s). 작을수록 서서히 쓰러진다")] float m_FallSpin = 0.5f;
     [SerializeField, Range(30f, 90f), Tooltip("키 큰 소품이 이 각도(도)보다 기울면 바닥에 쓰러진 것으로 보고 prop_toppled(쾅) 이벤트를 낸다")] float m_ToppledAngle = 80f;
 
+    [Header("부딪히는 소리")]
+    [SerializeField, Min(0f), Tooltip("이 속도(m/s)보다 세게 부딪혀야 소리를 낸다")] float m_ImpactMinSpeed = 0.7f;
+    [SerializeField, Min(0.1f), Tooltip("이 속도(m/s)로 부딪히면 가장 크게 낸다")] float m_ImpactLoudSpeed = 4f;
+    [SerializeField, Range(0f, 1f), Tooltip("가장 약하게 부딪혔을 때의 소리 크기 배율")] float m_ImpactMinVolume = 0.25f;
+    [SerializeField, Min(0f), Tooltip("이 무게(kg) 이상은 무거운 소리(prop_hit_heavy), 아래는 가벼운 소리(prop_hit_light)")] float m_HeavyMass = 8f;
+    [SerializeField, Min(0f), Tooltip("한 소품이 소리를 다시 내기까지 쉬는 시간(초)")] float m_ImpactCooldown = 0.15f;
+    [SerializeField, Min(0f), Tooltip("방 전체에서 충돌음 사이 최소 간격(초). 한꺼번에 무너질 때 쓰러지는 소리·벽 소리를 덮지 않게")] float m_ImpactMinInterval = 0.12f;
+
     static readonly HashSet<Rigidbody> s_Bodies = new HashSet<Rigidbody>();
 
     Rigidbody[] m_Bodies;
@@ -39,6 +47,10 @@ public class RoomProps : MonoBehaviour
     float[] m_StartAngularDamping;
     Vector3[] m_LastWallPositions;
     bool[] m_WallMoving;
+    float[] m_NextImpactTime;
+    float[] m_ToppledTime;
+    float m_QuietUntil;
+    float m_NextAnyImpactTime;
     readonly List<Collider> m_ColliderBuffer = new List<Collider>();
 
     /// <summary>이 콜라이더가 방 소품인가. 총알 판정이 소품을 건너뛸 때 쓴다.</summary>
@@ -52,9 +64,16 @@ public class RoomProps : MonoBehaviour
         m_Tall = new bool[m_Bodies.Length];
         m_Toppled = new bool[m_Bodies.Length];
         m_StartAngularDamping = new float[m_Bodies.Length];
+        m_NextImpactTime = new float[m_Bodies.Length];
+        m_ToppledTime = new float[m_Bodies.Length];
+        // 시작하자마자 자리 잡으며 나는 소리는 내지 않는다
+        m_QuietUntil = Time.time + 1f;
         for (var i = 0; i < m_Bodies.Length; i++)
         {
             var body = m_Bodies[i];
+            var impact = body.gameObject.AddComponent<PropImpact>();
+            impact.Owner = this;
+            impact.Index = i;
             m_StartAngularDamping[i] = body.angularDamping;
             var size = BodyBounds(body).size;
             m_Tall[i] = size.y > m_TallHeight && size.y > 1.5f * Mathf.Min(size.x, size.z);
@@ -148,6 +167,7 @@ public class RoomProps : MonoBehaviour
         if (!m_Toppled[index] && tilt > m_ToppledAngle)
         {
             m_Toppled[index] = true;
+            m_ToppledTime[index] = Time.time;
             // 물리는 기기마다 따로 계산하므로 소리도 기기마다 낸다
             var toppled = new GameEvent("prop_toppled") { LocalOnly = true };
             GameEvents.Raise(toppled.WithPosition(BodyBounds(body).center));
@@ -184,6 +204,33 @@ public class RoomProps : MonoBehaviour
         }
     }
 
+    /// <summary>소품이 무언가에 부딪혔을 때 (<see cref="PropImpact"/>가 부른다). 세게 부딪혔으면 무게에 맞는 소리 이벤트를 낸다.</summary>
+    public void OnImpact(int index, Collision collision)
+    {
+        if (m_Bodies == null || Time.time < m_QuietUntil || Time.time < m_NextImpactTime[index] || Time.time < m_NextAnyImpactTime)
+            return;
+        var body = m_Bodies[index];
+        var speed = collision.relativeVelocity.magnitude;
+        if (body == null || speed < m_ImpactMinSpeed)
+            return;
+        // 키 큰 소품이 쓰러지는 순간은 prop_toppled가 소리를 낸다
+        if (m_Tall[index] && m_Toppled[index] && Time.time - m_ToppledTime[index] < 1f)
+            return;
+        // 소품끼리 부딪히면 한쪽만 낸다 (가벼운 쪽. 위에서 떨어지는 것은 대개 가벼운 쪽이다)
+        var other = collision.rigidbody;
+        if (other != null && s_Bodies.Contains(other) &&
+            (other.mass < body.mass || (other.mass == body.mass && other.GetInstanceID() < body.GetInstanceID())))
+            return;
+
+        m_NextImpactTime[index] = Time.time + m_ImpactCooldown;
+        m_NextAnyImpactTime = Time.time + m_ImpactMinInterval;
+        var loudness = Mathf.InverseLerp(m_ImpactMinSpeed, m_ImpactLoudSpeed, speed);
+        var point = collision.contactCount > 0 ? collision.GetContact(0).point : body.worldCenterOfMass;
+        // 물리는 기기마다 따로 계산하므로 소리도 기기마다 낸다
+        var hit = new GameEvent(body.mass >= m_HeavyMass ? "prop_hit_heavy" : "prop_hit_light") { LocalOnly = true };
+        GameEvents.Raise(hit.WithPosition(point).WithVolume(Mathf.Lerp(m_ImpactMinVolume, 1f, loudness)));
+    }
+
     static Vector3 WallPosition(Collider wall) => wall.attachedRigidbody != null ? wall.attachedRigidbody.position : wall.transform.position;
 
     static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
@@ -208,6 +255,8 @@ public class RoomProps : MonoBehaviour
     {
         if (m_Bodies == null)
             return;
+        // 제자리로 옮기며 나는 소리는 내지 않는다
+        m_QuietUntil = Time.time + 0.5f;
         for (var i = 0; i < m_Bodies.Length; i++)
             ResetBody(i);
     }
