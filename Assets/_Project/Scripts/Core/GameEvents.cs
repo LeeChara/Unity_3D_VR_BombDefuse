@@ -25,6 +25,10 @@ public struct GameEvent
     public bool HasPosition;
     public Vector3 Position;
 
+    /// <summary>소리 크기 배율(0~1)이 정해져 있는지 (소품이 부딪힌 세기 등). 없으면 효과음 칸의 볼륨 그대로.</summary>
+    public bool HasVolume;
+    public float Volume;
+
     /// <summary>이 기기에서만 쓰고 네트워크로 보내지 않는다 (버튼 클릭, 총 잡기, 에디터 시험 재생).</summary>
     public bool LocalOnly;
 
@@ -41,6 +45,8 @@ public struct GameEvent
         Part = default;
         HasPosition = false;
         Position = default;
+        HasVolume = false;
+        Volume = 1f;
         LocalOnly = false;
         FromNetwork = false;
     }
@@ -56,6 +62,13 @@ public struct GameEvent
     {
         HasPosition = true;
         Position = position;
+        return this;
+    }
+
+    public GameEvent WithVolume(float volume)
+    {
+        HasVolume = true;
+        Volume = volume;
         return this;
     }
 

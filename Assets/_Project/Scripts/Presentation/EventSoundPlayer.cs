@@ -73,8 +73,18 @@ public class EventSoundPlayer : MonoBehaviour
         if (clip == null)
             return;
 
+        // 쉬고 있는 소리 칸을 먼저 쓴다. 다 차 있으면 차례대로 가장 먼저 쓴 칸을 끊는다
         var source = m_Sources[m_NextSource];
-        m_NextSource = (m_NextSource + 1) % m_Sources.Count;
+        for (var i = 0; i < m_Sources.Count; i++)
+        {
+            var candidate = m_Sources[(m_NextSource + i) % m_Sources.Count];
+            if (!candidate.isPlaying)
+            {
+                source = candidate;
+                break;
+            }
+        }
+        m_NextSource = (m_Sources.IndexOf(source) + 1) % m_Sources.Count;
 
         var spatial = entry.Location != SoundLocation.Listener;
         if (spatial)
@@ -84,7 +94,7 @@ public class EventSoundPlayer : MonoBehaviour
         source.maxDistance = Mathf.Max(entry.MinDistance + 0.1f, entry.MaxDistance);
         source.pitch = 1f + Random.Range(-entry.PitchJitter, entry.PitchJitter);
         source.clip = clip;
-        source.volume = entry.Volume;
+        source.volume = entry.Volume * (gameEvent.HasVolume ? Mathf.Clamp01(gameEvent.Volume) : 1f);
         source.Play();
     }
 

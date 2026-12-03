@@ -62,10 +62,14 @@ public class DreadAtmosphere : MonoBehaviour
     [SerializeField, FormerlySerializedAs("m_TensionVolume"), Range(0f, 1f)] float m_ShooterMusicVolume = 0.6f;
     [SerializeField, Tooltip("사수 턴이 끝날 무렵 사격 배경음 속도 (1 = 그대로)")] float m_ShooterMaxPitch = 1.3f;
     [SerializeField, Tooltip("사수 턴 동안 점점 커지는 심장박동 (반복). 비우면 없음")] AudioClip m_Heartbeat;
-    [SerializeField, Range(0f, 1f), Tooltip("심장박동 처음 음량")] float m_HeartbeatStartVolume = 0.15f;
-    [SerializeField, Range(0f, 1f), Tooltip("심장박동 마지막 음량")] float m_HeartbeatMaxVolume = 0.9f;
+    [SerializeField, Range(0f, 1f), Tooltip("심장박동 처음 음량")] float m_HeartbeatStartVolume = 0.5f;
+    [SerializeField, Range(0f, 1f), Tooltip("심장박동 마지막 음량")] float m_HeartbeatMaxVolume = 1f;
     [SerializeField, Tooltip("사수 턴이 끝날 무렵 심장박동 속도")] float m_HeartbeatMaxPitch = 1.6f;
-    [SerializeField, Range(0f, 1f), Tooltip("표적이 아닌 기기(사수)의 심장박동 음량 배율. 표적 기기는 그대로 크게 듣는다")] float m_ShooterHeartbeatScale = 0.4f;
+    [SerializeField, Range(0f, 1f), Tooltip("표적이 아닌 기기(사수)의 심장박동 음량 배율. 표적 기기는 그대로 크게 듣는다")] float m_ShooterHeartbeatScale = 0.8f;
+    [SerializeField, Tooltip("사수 턴 동안 점점 거칠어지는 호흡 (반복, Audio/Breathing). 양쪽 모두 듣는다. 비우면 없음")] AudioClip m_Breathing;
+    [SerializeField, Range(0f, 1f), Tooltip("호흡 처음 음량")] float m_BreathingStartVolume = 0.35f;
+    [SerializeField, Range(0f, 1f), Tooltip("호흡 마지막 음량")] float m_BreathingMaxVolume = 0.8f;
+    [SerializeField, Tooltip("사수 턴이 끝날 무렵 호흡 속도")] float m_BreathingMaxPitch = 1.2f;
     [SerializeField, Min(0.01f), Tooltip("사격 배경음이 들어오고 나가는 시간(초)")] float m_ShooterFade = 0.8f;
     [SerializeField, Min(0f), Tooltip("방아쇠를 당긴 뒤 배경음을 죽이는 시간(초). 공이치기 지연보다 조금 길게")] float m_TriggerSilence = 1.2f;
     [SerializeField, Min(0f), Tooltip("사망 뒤 배경음을 죽이는 시간(초)")] float m_DeathSilence = 4f;
@@ -104,6 +108,7 @@ public class DreadAtmosphere : MonoBehaviour
     int m_MusicIndex;
     AudioSource m_ShooterSource;
     AudioSource m_HeartbeatSource;
+    AudioSource m_BreathingSource;
     float m_ShooterLevel;
     float m_SilenceUntil;
     float m_Duck = 1f;
@@ -119,6 +124,11 @@ public class DreadAtmosphere : MonoBehaviour
         m_ShooterSource.clip = m_ShooterMusic;
         m_HeartbeatSource = CreateLoopSource();
         m_HeartbeatSource.clip = m_Heartbeat;
+        m_BreathingSource = CreateLoopSource();
+        m_BreathingSource.clip = m_Breathing;
+        // 심장·호흡은 몸 안 소리라 사격 실눈의 먹먹함(듣는 쪽 필터)을 받지 않는다
+        m_HeartbeatSource.bypassListenerEffects = true;
+        m_BreathingSource.bypassListenerEffects = true;
 
         if (m_TargetLight != null)
         {
@@ -448,6 +458,9 @@ public class DreadAtmosphere : MonoBehaviour
         if (!isTarget)
             heartbeatVolume *= m_ShooterHeartbeatScale;
         UpdateLoop(m_HeartbeatSource, m_ShooterLevel * heartbeatVolume, Mathf.Lerp(1f, m_HeartbeatMaxPitch, progress), m_ShooterPhase);
+        // 호흡도 턴이 진행될수록 커지고 빨라진다 (양쪽 모두)
+        var breathingVolume = Mathf.Lerp(m_BreathingStartVolume, m_BreathingMaxVolume, progress);
+        UpdateLoop(m_BreathingSource, m_ShooterLevel * breathingVolume * m_Duck, Mathf.Lerp(1f, m_BreathingMaxPitch, progress), m_ShooterPhase);
     }
 
     static void UpdateLoop(AudioSource source, float volume, float pitch, bool wanted)

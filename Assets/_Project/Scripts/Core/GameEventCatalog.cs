@@ -48,6 +48,8 @@ public static class GameEventCatalog
         New("dread_changed", "아무도 못 맞혀 공포 단계가 올랐을 때 (양측 패널티)", "Count = 새 공포 단계 (1~3)", SoundLocation.Listener),
         New("walls_closing", "공포 단계가 올라 벽이 다가오기 시작할 때 (암전이 끝난 순간, 기기마다)", "Count = 새 공포 단계 (1~3)", SoundLocation.Listener, local: true),
         New("prop_toppled", "벽에 밀린 키 큰 소품(철제 사물함, 선반)이 바닥에 쓰러진 순간 (기기마다)", "Position = 쓰러진 소품 위치", SoundLocation.EventPosition, local: true),
+        New("prop_hit_heavy", "무거운 소품(사물함, 선반, 책상, 소화기)이 세게 부딪힌 순간 (기기마다)", "Position = 부딪힌 지점, Volume = 부딪힌 세기", SoundLocation.EventPosition, local: true),
+        New("prop_hit_light", "가벼운 소품(책, 의자, 컴퓨터, 노트북)이 세게 부딪힌 순간 (기기마다)", "Position = 부딪힌 지점, Volume = 부딪힌 세기", SoundLocation.EventPosition, local: true),
         New("button_pressed", "단말기 버튼을 누른 순간 (누른 기기에서만)", "Player, Count = 고른 번호", SoundLocation.Terminal, local: true),
 
         // 총 지급과 사수 턴
