@@ -5,7 +5,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 /// <summary>
 /// 메인 메뉴(<see cref="MainMenu"/>)의 버튼. 손(레이 포함)으로 가리키고 트리거를 누르면
-/// 방 만들기, 참가, 시작, 나가기, 마이크 켜고 끄기, 음량 조절, 게임 종료 중 하나를 한다.
+/// 방 만들기, 참가(방 코드 키보드 열기), 시작, 나가기, 마이크 켜고 끄기, 음량 조절, 게임 종료 중 하나를 한다.
 /// 지금 누를 수 없는 버튼은 글자를 흐리게 한다.
 /// </summary>
 [RequireComponent(typeof(XRSimpleInteractable))]
@@ -24,7 +24,8 @@ public class LanSessionButton : TriggerInteraction
         Quit,
     }
 
-    static readonly Color k_DisabledLabelColor = new Color(1f, 1f, 1f, 0.25f);
+    // 누를 수 없을 때 글자 투명도. 색은 글자가 원래 가진 색(테마가 정한 색)을 그대로 쓴다
+    const float k_DisabledLabelAlpha = 0.25f;
 
     [SerializeField] Command m_Command;
     [SerializeField] string m_Prompt = "Press Trigger";
@@ -61,20 +62,41 @@ public class LanSessionButton : TriggerInteraction
     // 마이크 버튼은 지금 상태의 반대를 적는다: 켜져 있으면 "마이크 끄기", 꺼져 있으면 "마이크 켜기"
     static bool MicIsOn => LanVoiceChat.Instance != null && !LanVoiceChat.Instance.IsMuted;
 
+    Color m_LabelColor = Color.white;
+
+    void Start()
+    {
+        if (m_Label != null)
+            m_LabelColor = m_Label.color;
+    }
+
     protected override void Update()
     {
         base.Update();
         if (m_Label == null)
             return;
 
-        m_Label.color = IsAvailable ? Color.white : k_DisabledLabelColor;
+        var color = m_LabelColor;
+        color.a = IsAvailable ? 1f : k_DisabledLabelAlpha;
+        m_Label.color = color;
         if (m_Command == Command.ToggleMute)
             m_Label.text = MicIsOn ? "마이크 끄기" : "마이크 켜기";
     }
 
     protected override bool CanUse(XRBaseInputInteractor interactor, out string prompt)
     {
-        prompt = m_Command == Command.ToggleMute ? (MicIsOn ? "트리거를 눌러 마이크 끄기" : "트리거를 눌러 마이크 켜기") : m_Prompt;
+        switch (m_Command)
+        {
+            case Command.ToggleMute:
+                prompt = MicIsOn ? "트리거를 눌러 마이크 끄기" : "트리거를 눌러 마이크 켜기";
+                break;
+            case Command.Join:
+                prompt = RoomCodeKeyboard.IsShown ? "트리거를 눌러 코드 입력 닫기" : "트리거를 눌러 방 코드 입력";
+                break;
+            default:
+                prompt = m_Prompt;
+                break;
+        }
         return IsAvailable;
     }
 
@@ -87,7 +109,11 @@ public class LanSessionButton : TriggerInteraction
                 session.StartHost();
                 break;
             case Command.Join:
-                session.Join();
+                // 코드를 쳐서 들어간다. 키보드가 이미 떠 있으면 닫는다
+                if (RoomCodeKeyboard.IsShown)
+                    RoomCodeKeyboard.Hide();
+                else
+                    RoomCodeKeyboard.Show(code => LanSession.Instance?.Join(code));
                 break;
             case Command.Leave:
                 session.Leave();

@@ -5,7 +5,7 @@ using System.Net.Sockets;
 using System.Text;
 
 /// <summary>
-/// 같은 네트워크 안에서 호스트를 찾는다. 호스트는 UDP 브로드캐스트로 게임 포트를 알리고, 클라이언트는 그 알림을 듣는다.
+/// 같은 네트워크 안에서 호스트를 찾는다. 호스트는 UDP 브로드캐스트로 게임 포트와 방 코드를 알리고, 클라이언트는 그 알림을 듣는다.
 /// 스레드를 쓰지 않는다. 부르는 쪽이 매 프레임 <see cref="Broadcast"/>나 <see cref="TryReceive"/>를 부른다.
 /// </summary>
 public sealed class LanDiscovery : IDisposable
@@ -23,13 +23,13 @@ public sealed class LanDiscovery : IDisposable
         m_BroadcastEndPoint = new IPEndPoint(IPAddress.Broadcast, discoveryPort);
     }
 
-    /// <summary>호스트 쪽. 게임 포트를 한 번 알린다.</summary>
-    public void Broadcast(ushort gamePort)
+    /// <summary>호스트 쪽. 게임 포트와 방 코드를 한 번 알린다.</summary>
+    public void Broadcast(ushort gamePort, string roomCode)
     {
         if (m_Udp == null || m_BroadcastEndPoint == null)
             return;
 
-        var bytes = Encoding.UTF8.GetBytes(k_Header + gamePort);
+        var bytes = Encoding.UTF8.GetBytes(k_Header + gamePort + "|" + roomCode);
         try
         {
             m_Udp.Send(bytes, bytes.Length, m_BroadcastEndPoint);
@@ -49,8 +49,8 @@ public sealed class LanDiscovery : IDisposable
         m_Udp.Client.Bind(new IPEndPoint(IPAddress.Any, discoveryPort));
     }
 
-    /// <summary>클라이언트 쪽. 받은 알림이 있으면 호스트 주소와 게임 포트를 돌려준다.</summary>
-    public bool TryReceive(out string address, out ushort gamePort)
+    /// <summary>클라이언트 쪽. 받은 알림 중 방 코드가 맞는 것이 있으면 호스트 주소와 게임 포트를 돌려준다. 다른 코드의 방은 지나간다.</summary>
+    public bool TryReceive(string roomCode, out string address, out ushort gamePort)
     {
         address = null;
         gamePort = 0;
@@ -63,11 +63,18 @@ public sealed class LanDiscovery : IDisposable
             {
                 var sender = new IPEndPoint(IPAddress.Any, 0);
                 var message = Encoding.UTF8.GetString(m_Udp.Receive(ref sender));
-                if (message.StartsWith(k_Header) && ushort.TryParse(message.Substring(k_Header.Length), out gamePort))
-                {
-                    address = sender.Address.ToString();
-                    return true;
-                }
+                if (!message.StartsWith(k_Header))
+                    continue;
+
+                // "BOMBDEFUSE_LAN|<포트>|<코드>"
+                var parts = message.Substring(k_Header.Length).Split('|');
+                if (parts.Length < 2 || !ushort.TryParse(parts[0], out gamePort))
+                    continue;
+                if (!string.Equals(parts[1], roomCode, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                address = sender.Address.ToString();
+                return true;
             }
         }
         catch (SocketException)

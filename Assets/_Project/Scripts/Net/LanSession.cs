@@ -7,8 +7,9 @@ using UnityEngine;
 
 /// <summary>
 /// 같은 네트워크(LAN)에서 호스트를 열고 접속한다. NetworkManager와 같은 오브젝트에 붙인다.
-/// 호스트는 게임 포트를 브로드캐스트로 알리고, 접속하는 쪽은 그 알림을 듣고 바로 붙는다.
-/// 알림을 못 들으면 <see cref="m_FallbackAddress"/>로 붙는다 (에디터에서 둘을 띄울 때는 127.0.0.1).
+/// 호스트는 방을 만들 때 네 자리 방 코드(영문·숫자)를 만들고, 게임 포트와 함께 브로드캐스트로 알린다.
+/// 접속하는 쪽은 코드를 입력해 <see cref="Join(string)"/>을 부르고, 그 코드의 알림만 듣고 붙는다.
+/// 알림을 못 들으면 <see cref="m_FallbackAddress"/>로 붙는다 (에디터에서 둘을 띄울 때는 127.0.0.1). 이때도 호스트가 승인하면서 코드를 한 번 더 검사한다.
 /// 정원(2명)이 차면 다음 접속은 거절한다. 세션 서비스(Relay·Lobby)는 쓰지 않는다.
 /// 정원이 차면 호스트가 <see cref="StartGame"/>으로 게임을 시작하고, 모두에게 <see cref="GameStarted"/>를 알린다.
 /// </summary>
@@ -27,6 +28,10 @@ public class LanSession : MonoBehaviour
     [SerializeField, Tooltip("에디터·개발 빌드에서 화면 왼쪽 위에 호스트/접속 버튼을 띄운다 (Multiplayer Play Mode용)")] bool m_ShowDebugGui = true;
 
     const string k_StartGameMessage = "BombDefuse.StartGame";
+    /// <summary>방 코드 길이.</summary>
+    public const int RoomCodeLength = 4;
+    // 헷갈리는 글자(0/O, 1/I)는 빼고 만든다. 입력은 모든 영문·숫자를 받는다
+    const string k_RoomCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     static LanSession s_Instance;
 
@@ -38,6 +43,8 @@ public class LanSession : MonoBehaviour
     float m_NextAnnounceTime;
     // 실제로 연 포트 (기본 포트가 막혀 있으면 다음 번호)
     ushort m_ActivePort;
+    // 호스트: 만든 코드. 클라이언트: 입력한 코드
+    string m_RoomCode = "";
 
     public static LanSession Instance => s_Instance;
 
@@ -45,6 +52,9 @@ public class LanSession : MonoBehaviour
     public string Status { get; private set; } = "오프라인";
 
     public event Action<string> StatusChanged;
+
+    /// <summary>지금 방의 코드. 호스트가 만들었거나 참가하려고 입력한 것. 방에 없으면 빈 문자열.</summary>
+    public string RoomCode => m_RoomCode;
 
     /// <summary>호스트를 열었거나, 접속했거나, 접속하는 중.</summary>
     public bool IsActive => m_IsDiscovering || m_NetworkManager.IsListening;
@@ -121,16 +131,27 @@ public class LanSession : MonoBehaviour
             return;
         }
 
+        m_RoomCode = NewRoomCode();
         m_Discovery.StartAnnouncing(m_DiscoveryPort);
         m_NextAnnounceTime = 0f;
-        SetStatus($"방을 만들었습니다 ({address}:{m_ActivePort})\n상대를 기다리는 중");
+        Debug.Log($"[LanSession] Hosting at {address}:{m_ActivePort} with room code {m_RoomCode}");
+        SetStatus($"방 코드  {m_RoomCode}\n상대를 기다리는 중");
     }
 
-    public void Join()
+    /// <summary>호스트가 알려 준 방 코드로 참가한다. 그 코드의 방만 찾아 붙는다.</summary>
+    public void Join(string roomCode)
     {
         if (IsActive)
             return;
 
+        var code = NormalizeRoomCode(roomCode);
+        if (code.Length != RoomCodeLength)
+        {
+            SetStatus($"방 코드는 {RoomCodeLength}자리입니다");
+            return;
+        }
+
+        m_RoomCode = code;
         try
         {
             m_Discovery.StartListening(m_DiscoveryPort);
@@ -144,7 +165,28 @@ public class LanSession : MonoBehaviour
 
         m_IsDiscovering = true;
         m_DiscoveryEndTime = Time.unscaledTime + m_DiscoveryTimeout;
-        SetStatus("방을 찾는 중...");
+        SetStatus($"방 {m_RoomCode} 찾는 중...");
+    }
+
+    /// <summary>영문·숫자만 남기고 대문자로 바꾼다.</summary>
+    public static string NormalizeRoomCode(string roomCode)
+    {
+        if (string.IsNullOrEmpty(roomCode))
+            return "";
+
+        var builder = new System.Text.StringBuilder(roomCode.Length);
+        foreach (var c in roomCode)
+            if (c < 128 && char.IsLetterOrDigit(c))
+                builder.Append(char.ToUpperInvariant(c));
+        return builder.ToString();
+    }
+
+    static string NewRoomCode()
+    {
+        var code = new char[RoomCodeLength];
+        for (var i = 0; i < code.Length; i++)
+            code[i] = k_RoomCodeAlphabet[UnityEngine.Random.Range(0, k_RoomCodeAlphabet.Length)];
+        return new string(code);
     }
 
     public void Leave()
@@ -153,6 +195,7 @@ public class LanSession : MonoBehaviour
         if (m_NetworkManager.IsListening)
             m_NetworkManager.Shutdown();
         IsGameStarted = false;
+        m_RoomCode = "";
         SetStatus("오프라인");
     }
 
@@ -173,7 +216,7 @@ public class LanSession : MonoBehaviour
         }
 
         if (m_NetworkManager.IsServer)
-            SetStatus(CanStartGame ? "다시 하려면 시작을 누르세요" : "상대를 기다리는 중");
+            SetStatus(CanStartGame ? "다시 하려면 시작을 누르세요" : $"방 코드  {m_RoomCode}\n상대를 기다리는 중");
         else
             SetStatus("호스트가 다시 시작하기를 기다리는 중");
     }
@@ -211,7 +254,7 @@ public class LanSession : MonoBehaviour
     {
         if (m_IsDiscovering)
         {
-            if (m_Discovery.TryReceive(out var address, out var port))
+            if (m_Discovery.TryReceive(m_RoomCode, out var address, out var port))
             {
                 StopDiscovery();
                 Connect(address, port);
@@ -225,13 +268,15 @@ public class LanSession : MonoBehaviour
         else if (m_NetworkManager.IsServer && Time.unscaledTime >= m_NextAnnounceTime)
         {
             m_NextAnnounceTime = Time.unscaledTime + m_AnnounceInterval;
-            m_Discovery.Broadcast(m_ActivePort);
+            m_Discovery.Broadcast(m_ActivePort, m_RoomCode);
         }
     }
 
     void Connect(string address, ushort port)
     {
         m_Transport.SetConnectionData(address, port);
+        // 호스트가 승인할 때 검사할 방 코드
+        m_NetworkManager.NetworkConfig.ConnectionData = System.Text.Encoding.UTF8.GetBytes(m_RoomCode);
         if (m_NetworkManager.StartClient())
         {
             // 메시지 관리자는 접속할 때마다 새로 만들어지므로 매번 등록한다
@@ -252,11 +297,16 @@ public class LanSession : MonoBehaviour
 
     void ApproveConnection(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
     {
-        // 호스트 자신은 ConnectedClientsIds에 아직 없을 때 승인된다
+        // 호스트 자신은 ConnectedClientsIds에 아직 없을 때 승인된다. 자기 코드는 검사하지 않는다
+        var isHost = request.ClientNetworkId == NetworkManager.ServerClientId;
         var isFull = m_NetworkManager.ConnectedClientsIds.Count >= m_MaxPlayers;
-        response.Approved = !isFull;
-        response.CreatePlayerObject = !isFull;
-        response.Reason = isFull ? "방이 가득 찼습니다" : null;
+        var sentCode = request.Payload != null ? System.Text.Encoding.UTF8.GetString(request.Payload) : "";
+        var wrongCode = !isHost && !string.Equals(sentCode, m_RoomCode, StringComparison.OrdinalIgnoreCase);
+
+        var approved = !isFull && !wrongCode;
+        response.Approved = approved;
+        response.CreatePlayerObject = approved;
+        response.Reason = isFull ? "방이 가득 찼습니다" : wrongCode ? "방 코드가 다릅니다" : null;
     }
 
     void OnClientConnected(ulong clientId)
@@ -268,7 +318,7 @@ public class LanSession : MonoBehaviour
             {
                 // 정원이 찼으니 더 알리지 않는다
                 m_Discovery.Dispose();
-                SetStatus($"플레이어 {count}/{m_MaxPlayers}\n시작을 누르세요");
+                SetStatus($"방 코드  {m_RoomCode}\n플레이어 {count}/{m_MaxPlayers}\n시작을 누르세요");
             }
         }
         else if (clientId == m_NetworkManager.LocalClientId)
@@ -289,7 +339,7 @@ public class LanSession : MonoBehaviour
             if (IsGameStarted)
                 OpponentLeft?.Invoke();
             IsGameStarted = false;
-            SetStatus("상대가 나갔습니다\n상대를 기다리는 중");
+            SetStatus($"상대가 나갔습니다\n방 코드  {m_RoomCode}\n상대를 기다리는 중");
             return;
         }
 
@@ -318,18 +368,23 @@ public class LanSession : MonoBehaviour
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+    string m_DebugCode = "";
+
     void OnGUI()
     {
         if (!m_ShowDebugGui)
             return;
 
-        GUILayout.BeginArea(new Rect(10, 10, 260, 190), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(10, 10, 260, 210), GUI.skin.box);
         GUILayout.Label(Status);
         GUI.enabled = !IsActive;
         if (GUILayout.Button("Host"))
             StartHost();
+        GUILayout.BeginHorizontal();
+        m_DebugCode = GUILayout.TextField(m_DebugCode, RoomCodeLength, GUILayout.Width(80));
         if (GUILayout.Button("Join"))
-            Join();
+            Join(m_DebugCode);
+        GUILayout.EndHorizontal();
         GUI.enabled = CanStartGame;
         if (GUILayout.Button("Start Game"))
             StartGame();
