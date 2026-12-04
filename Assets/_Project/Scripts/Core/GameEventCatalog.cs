@@ -75,6 +75,8 @@ public static class GameEventCatalog
         New("reload", "총알이 0발이 되어 진행자가 장전할 때 (결과 브리핑에서)", "Count = 새 총알 개수", SoundLocation.Host),
 
         // 사망과 종료
+        // 쓰러지는 자세는 죽은 사람 기기가 아바타를 움직여 만들므로, 클라이언트에서 나도 상대에게 보낸다 (fromShooter)
+        New("player_collapsed", "맞아 죽은 사람이 휘청이다가 털썩 쓰러져 닿는 순간 (죽고 약 2초 뒤)", "Player = 죽은 좌석, Position = 머리가 내려앉은 곳", SoundLocation.EventPosition, fromShooter: true),
         New("player_died", "사망자가 확인되었을 때", "Player = 죽은 좌석", null),
         New("player_won", "승자가 정해졌을 때", "Player = 이긴 좌석", SoundLocation.Listener),
         New("opponent_disconnected", "게임 중에 상대가 나갔을 때 (남은 기기에서만)", "Player = 나간 좌석", null, local: true),

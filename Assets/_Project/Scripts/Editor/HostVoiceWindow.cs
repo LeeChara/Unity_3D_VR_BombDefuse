@@ -26,6 +26,7 @@ public class HostVoiceWindow : EditorWindow
         { "EchoDelayMs", "메아리 간격" },
         { "EchoDecay", "메아리 잔류" },
         { "Reverb", "공간 잔향" },
+        { "Noise", "잡음" },
     };
 
     HostVoiceSettings m_Settings;
@@ -170,7 +171,7 @@ public class HostVoiceWindow : EditorWindow
         m_WithEffects = withEffects;
         ApplyPreview();
         m_Source.Stop();
-        m_Source.clip = clip;
+        m_Source.clip = withEffects && m_Settings != null ? m_Settings.WithNoise(clip) : clip;
         m_Source.Play();
     }
 

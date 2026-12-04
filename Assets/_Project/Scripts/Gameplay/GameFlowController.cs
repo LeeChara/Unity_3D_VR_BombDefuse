@@ -42,6 +42,7 @@ public class GameFlowController : MonoBehaviour
     [SerializeField, Min(0f), Tooltip("모두 앉은 뒤 규칙 설명을 시작하기까지(초)")] float m_IntroLeadIn = 1f;
     [SerializeField, Min(0f), Tooltip("규칙 설명이 끝나고 첫 문제 안내까지(초)")] float m_IntroLeadOut = 1f;
     [SerializeField, Min(0f), Tooltip("\"N번째 문제다\" 대사가 끝나고 문제가 나오기까지(초)")] float m_QuestionDelay = 1f;
+    [SerializeField, Min(0), Tooltip("몇 번째 문제까지 \"자, N번째 문제다.\"라고 세는지. 그 뒤로는 \"자, 다음 문제다.\" (순서별 녹음이 qi01_10까지 있다)")] int m_CountedIntroCount = 10;
     [SerializeField, Min(0f), Tooltip("퀴즈가 끝나고(정답·모두 오답·시간 초과) 진행자가 말하기까지(초). 그동안 버튼 색과 효과음으로 결과를 보여 준다")] float m_AnswerLineDelay = 1f;
     [SerializeField, Min(0f), Tooltip("\"기회를 주지\" 대사가 끝나고 총이 나오기까지(초)")] float m_GunDelay = 0.5f;
     [SerializeField, Min(0f), Tooltip("총이 나오고 쏘지 않으면 진행자가 재촉하기까지(초)")] float m_UrgeDelay = 7f;
@@ -562,11 +563,13 @@ public class GameFlowController : MonoBehaviour
 
     // ── 퀴즈 ──
 
-    // 진행자가 몇 번째 문제인지 말하고, 잠깐 뒤 문제를 낸다
+    // 진행자가 몇 번째 문제인지 말하고 (열한 번째부터는 "자, 다음 문제다."), 잠깐 뒤 문제를 낸다
     IEnumerator StartQuiz()
     {
         m_QuestionNumber++;
-        yield return new WaitForSeconds(Say("quiz_intro", order: Ordinal(m_QuestionNumber), orderNumber: m_QuestionNumber));
+        yield return new WaitForSeconds(m_QuestionNumber <= m_CountedIntroCount
+            ? Say("quiz_intro", order: Ordinal(m_QuestionNumber), orderNumber: m_QuestionNumber)
+            : Say("quiz_next"));
         yield return new WaitForSeconds(m_QuestionDelay);
         if (m_StateMachine.Current != GameState.QuizActive)
             yield break;
@@ -663,8 +666,8 @@ public class GameFlowController : MonoBehaviour
         }
         else
         {
-            // "모두 오답이다." 또는 "답을 고르지 못했군." → "자, 벌을 내릴 시간이다." → 공포 단계 상승.
-            // 공포 단계가 이미 최대면 벌이 없으므로 벌 대사 없이 바로 다음 문제로 간다
+            // "모두 오답이다." 또는 "답을 고르지 못했군." → "자, 벌을 내릴 시간이다." → 공포 단계 상승 → "상황이 악화되었군."
+            // 공포 단계가 이미 최대면 벌이 없으므로 벌 대사 없이 바로 다음 문제 안내로 간다
             yield return SayAndWait(result.Outcome == QuizOutcome.AllWrong ? "quiz_all_wrong" : "quiz_timeout");
             if (m_DreadLevel < m_Config.MaxDreadLevel)
             {
@@ -691,6 +694,7 @@ public class GameFlowController : MonoBehaviour
         Debug.Log($"[Flow] 아무도 못 맞힘 → 공포 단계 {m_DreadLevel}", this);
         GameEvents.Raise("dread_changed", count: m_DreadLevel);
         yield return new WaitForSeconds(m_PenaltyDuration);
+        yield return SayAndWait("dread_worsened");
 
         GoTo(GameState.DeathCheck);
         GoTo(GameState.QuizActive);
@@ -931,7 +935,7 @@ public class GameFlowController : MonoBehaviour
         var winner = 3 - deadSeat;
         Debug.Log($"[Flow] 좌석 {deadSeat} 사망 → 좌석 {winner} 승리. 잠시 뒤 {(AutoRestart ? "다시 시작" : "로비(메인 메뉴)로")}", this);
         GameEvents.Raise("player_won", winner);
-        yield return new WaitForSeconds(Mathf.Max(m_RestartDelay, Say("player_won", audienceSeat: winner)));
+        yield return SayWinnerLines(winner);
 
         GoTo(GameState.Lobby);
         if (AutoRestart)
@@ -1012,9 +1016,18 @@ public class GameFlowController : MonoBehaviour
 
     IEnumerator ReturnToLobbyAfterOpponentLeft()
     {
-        yield return new WaitForSeconds(Mathf.Max(m_RestartDelay, Say("player_won", audienceSeat: LocalSeat)));
+        yield return SayWinnerLines(LocalSeat);
         GoTo(GameState.Lobby);
         HasStarted = false;
+    }
+
+    // 승자에게만 "살아남았군." → "축하한다." 다 말하고, 끝나고 최소 m_RestartDelay는 지나야 돌아간다
+    IEnumerator SayWinnerLines(int winner)
+    {
+        var start = Time.time;
+        yield return Wait(Say("player_won", audienceSeat: winner));
+        var congrats = Say("player_congrats", audienceSeat: winner);
+        yield return new WaitForSeconds(Mathf.Max(m_RestartDelay - (Time.time - start), congrats));
     }
 
     Damageable BodyOf(int seat) => m_Bodies != null && seat >= 1 && seat <= m_Bodies.Length ? m_Bodies[seat - 1] : null;

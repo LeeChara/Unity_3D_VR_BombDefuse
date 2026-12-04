@@ -2551,7 +2551,7 @@ MonoBehaviour:
   m_GunDelay: 0.5
   m_UrgeDelay: 7
   m_UrgeInterval: 7
-  m_ShotResultDelay: 1
+  m_ShotResultDelay: 2.5
   m_HostReactionDuration: 1.5
   m_PenaltyDuration: 8
   m_RestartDelay: 3
@@ -2771,19 +2771,22 @@ MonoBehaviour:
   m_TargetHeartRate: 100
   m_Gun: {fileID: 0}
   m_SquintCloseTime: 4
-  m_SquintGrabTime: 0.3
   m_SquintOpenTime: 0.8
   m_SquintColor: {r: 0, g: 0, b: 0, a: 1}
   m_SquintStrength: 0.85
-  m_SquintClearAngle: 9
-  m_SquintSoftAngle: 14
+  m_SquintClearAngleH: 16
+  m_SquintClearAngleV: 11
+  m_SquintSoftness: 2.6
+  m_SquintCenterDim: 0.25
+  m_SquintBlurFeature: {fileID: -4753842711204893235, guid: 707360a9c581a4bd7aa53bfeb1429f71,
+    type: 2}
+  m_SquintCenterBlur: 0.004
+  m_SquintEdgeBlur: 0.016
   m_Muffle: 1
   m_MuffleCutoff: 700
   m_MuffleResonance: 1.2
   m_AfterShotSquint: 0.7
   m_AfterShotDuration: 6
-  m_HazeColor: {r: 0.8, g: 0.78, b: 0.74, a: 1}
-  m_HazeStrength: 0.55
   m_RingingClip: {fileID: 8300000, guid: 280f028abd9d8974c9805b69a0e06b16, type: 3}
   m_RingingVolume: 0.6
   m_DeathColor: {r: 0.08, g: 0, b: 0, a: 1}
@@ -2850,6 +2853,9 @@ MonoBehaviour:
   - {fileID: 650452371}
   - {fileID: 2113097802}
   m_WallMoveTime: 4
+  m_QuakeViewAmplitude: 0.012
+  m_QuakeViewAngle: 0.8
+  m_QuakeFrequency: 9
   m_TargetLight: {fileID: 184343280}
   m_TargetLightIntensity: 6
   m_TargetLightHeight: 1.4
@@ -2867,11 +2873,11 @@ MonoBehaviour:
   m_HeartbeatMaxPitch: 1.6
   m_ShooterHeartbeatScale: 0.8
   m_Breathing: {fileID: 8300000, guid: 3ba79e0a23914bc409b7dec6b1dc5cfb, type: 3}
-  m_BreathingStartVolume: 0.35
   m_BreathingMaxVolume: 0.8
   m_BreathingMaxPitch: 1.2
+  m_BreathingAfterShot: 8
   m_ShooterFade: 0.8
-  m_TriggerSilence: 1.2
+  m_TriggerSilence: 1.6
   m_DeathSilence: 4
   m_SilenceRecover: 1.5
 --- !u!114 &294580894
@@ -3751,7 +3757,7 @@ MonoBehaviour:
     type: 3}
   m_PrefabInstance: {fileID: 932355192433149533}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 1575422625}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2fc149cb317f51743ae3ed8b0786c6cd, type: 3}
@@ -12095,6 +12101,32 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1575422625 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1869540444439302852, guid: 7171622e8545ee54eaf18f7aa4dfbb08,
+    type: 3}
+  m_PrefabInstance: {fileID: 932355192433149533}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1575422631
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1575422625}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72c75b2edcdd0e54ca33badf939cdf4f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GunTremor
+  m_PositionAmount: 4
+  m_AngleAmount: 1.5
+  m_Frequency: 8
+  m_SwayAngle: 3
+  m_SwayFrequency: 0.6
+  m_MaxGrowth: 1.8
+  m_GrowthTime: 15
+  m_FadeTime: 0.4
 --- !u!1 &1579775091
 GameObject:
   m_ObjectHideFlags: 0
@@ -17067,7 +17099,11 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1869540444439302852, guid: 7171622e8545ee54eaf18f7aa4dfbb08,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1575422631}
   m_SourcePrefab: {fileID: 100100000, guid: 7171622e8545ee54eaf18f7aa4dfbb08, type: 3}
 --- !u!1 &983242228577088803
 GameObject:

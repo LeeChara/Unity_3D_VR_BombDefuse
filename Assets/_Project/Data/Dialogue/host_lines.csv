@@ -17,8 +17,10 @@ rules_intro,ri02,총알은 한 발이다.,calm
 rules_intro,ri03,살아남는 쪽이 이긴다.,calm
 
 # ===== 퀴즈 =====
-# quiz_intro: 문제를 내기 전에. 대사가 끝나고 1초 뒤 문제가 나온다. {order} = 첫 번째, 두 번째, ...
+# quiz_intro: 열 번째 문제까지, 문제를 내기 전에. 대사가 끝나고 1초 뒤 문제가 나온다. {order} = 첫 번째, 두 번째, ...
 quiz_intro,qi01,"자, {order} 문제다.",calm
+# quiz_next: 열한 번째 문제부터 quiz_intro 대신. 대사가 끝나고 1초 뒤 문제가 나온다
+quiz_next,qn01,"자, 다음 문제다.",calm
 # quiz_pressure: 문제를 푸는 중 남은 시간이 5초가 될 때 한 번 (째깍 소리가 빨라지는 때)
 quiz_pressure,qp01,시간이 없다.,cold
 quiz_pressure,qp02,생각이 길군.,mocking
@@ -33,6 +35,10 @@ quiz_all_wrong,qw01,모두 오답이다.,cold
 quiz_timeout,qt01,답을 고르지 못했군.,cold
 # penalty_announce: quiz_all_wrong이나 quiz_timeout 대사 다음에 이어서. 끝나면 공포 단계가 오른다 (방이 흔들리고 어두워지고 벽이 다가온다)
 penalty_announce,pa01,"자, 벌을 내릴 시간이다.",cold
+# dread_worsened: 공포 단계가 오르는 연출(쿵·암전·벽이 다가옴)이 끝난 뒤, 다음 문제 전에
+dread_worsened,dw01,상황이 악화되었군.,cold
+dread_worsened,dw02,방이 좁아졌군.,cold
+dread_worsened,dw03,긴장해야겠군.,cold
 
 # ===== 총 지급과 사수 턴 =====
 # gun_handover: 정답자 앞에 총이 나타날 때. {bullets} = 총에 든 총알 수
@@ -80,3 +86,5 @@ player_died,pd01,상대방이 쓰러졌다.,cold
 player_died_self,pds01,제 손으로 끝냈군.,cold
 # player_won: 사망 대사 다음에. 살아남은 사람의 화면에만 나온다. 몇 초 뒤 처음(착석)부터 다시 시작한다
 player_won,pw01,살아남았군.,calm
+# player_congrats: player_won 대사 다음에. 살아남은 사람의 화면에만 나온다
+player_congrats,pc01,축하한다.,calm

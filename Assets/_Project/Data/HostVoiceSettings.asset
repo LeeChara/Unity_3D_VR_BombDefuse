@@ -23,3 +23,4 @@ MonoBehaviour:
   EchoDelayMs: 180
   EchoDecay: 0.4
   Reverb: 7
+  Noise: 0.3

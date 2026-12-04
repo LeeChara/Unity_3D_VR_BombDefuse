@@ -49,6 +49,8 @@ public class Gun : MonoBehaviour
     [SerializeField] float m_Range = 50f;
     [SerializeField] LayerMask m_HitMask = ~0;
     [SerializeField, Tooltip("다음 발사까지 최소 간격(초)")] float m_FireCooldown = 0.25f;
+    [SerializeField, Min(0f), Tooltip("총을 잡고 이 시간(초)이 지나야 쏠 수 있다. 그동안 실눈이 감긴다 (ScreenEffects가 같은 시간을 쓴다)")]
+    float m_GrabFireDelay = 0.5f;
     [SerializeField, Tooltip("레이를 총구보다 이만큼 뒤에서 쏜다(m). 총구를 머리에 댔을 때 총구가 머리 안에 있어도 맞게 하려고")]
     float m_RayBackOffset = 0.15f;
 
@@ -106,6 +108,7 @@ public class Gun : MonoBehaviour
     IXRSelectInteractor m_Holder;
     readonly List<XRBaseInputInteractor> m_OtherHands = new List<XRBaseInputInteractor>();
     float m_NextFireTime;
+    float m_GrabTime;
     bool m_IsCocking;
     Revolver m_Revolver;
     Rigidbody m_Rigidbody;
@@ -131,6 +134,12 @@ public class Gun : MonoBehaviour
     readonly List<SpareBullet> m_BulletBuffer = new List<SpareBullet>();
 
     public bool IsEquipped => m_Holder != null;
+
+    /// <summary>잡은 뒤 쏠 수 있게 될 때까지 시간(초).</summary>
+    public float GrabFireDelay => m_GrabFireDelay;
+
+    /// <summary>쥐고 있고 잡은 뒤 <see cref="GrabFireDelay"/>가 지나 쏠 수 있는 상태인지.</summary>
+    public bool IsReadyToFire => IsEquipped && Time.time >= m_GrabTime + m_GrabFireDelay;
 
     /// <summary>총을 쥔 손 (진동용). 쥐고 있지 않으면 null.</summary>
     public XRBaseInputInteractor HoldingHand => m_Holder as XRBaseInputInteractor;
@@ -256,6 +265,7 @@ public class Gun : MonoBehaviour
         m_LastRotation = transform.rotation;
         m_FlickFrames = 0;
         m_GestureEnableTime = Time.time + m_GestureGrace;
+        m_GrabTime = Time.time;
         Grabbed?.Invoke();
     }
 
@@ -721,6 +731,9 @@ public class Gun : MonoBehaviour
     public bool TryFire()
     {
         if (!IsEquipped || IsTriggerLocked || m_IsCocking || Time.time < m_NextFireTime)
+            return false;
+        // 잡자마자는 못 쏜다. 실눈이 다 감길 때까지 기다린다
+        if (!IsReadyToFire)
             return false;
         if (IsCylinderOpen)
         {

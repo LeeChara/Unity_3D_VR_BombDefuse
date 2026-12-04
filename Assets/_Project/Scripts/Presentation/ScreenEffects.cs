@@ -9,10 +9,12 @@ using UnityEngine.UI;
 /// - 중상: 시야 가장자리가 붉게 어두워지고 심장박동처럼 뛴다 (자기 좌석의 <c>player_wounded</c>부터 새 게임까지).
 /// - 표적: 사수 턴 동안 총을 맞을 사람(<c>gun_handover</c>의 Target)이면 시야 가장자리가 어둡게 빨리 뛴다.
 /// - 사격 실눈·먹먹함: 내 공격 턴이 되면(<c>gun_handover</c>의 사수가 이 기기 좌석) 총을 잡기 전부터, 그리고 총을 손에 쥔 동안
-///   위아래에서 검은 그라데이션이 서서히 내려와 실눈을 뜬 것처럼 가운데만 보이고, 같은 속도로 귀가 먹먹해진다 (듣는 쪽 저역 필터).
-///   총을 잡은 순간에는 짧은 시간(<c>Squint Grab Time</c>) 안에 다 가늘어진다.
+///   네 방향에서 어둠이 서서히 좁혀 들어와 실눈을 뜬 것처럼 가운데 타원만 또렷하고, 가운데도 살짝 어두워지며,
+///   바깥으로 갈수록 흐려진다 (흐림은 URP Full Screen Pass + SquintBlur 셰이더, 투명 물체 전에 그려서 자막·안내는 또렷하다).
+///   같은 속도로 귀가 먹먹해진다 (듣는 쪽 저역 필터).
+///   총을 잡은 순간부터 총의 발사 대기 시간(<see cref="Gun.GrabFireDelay"/>) 동안 서서히 다 가늘어지고, 그때부터 쏠 수 있다.
 ///   턴이 끝나고 총을 놓으면 다시 뜨고 들린다.
-/// - 쏜 뒤 여운: 실탄을 쏜 사람은 시야가 뿌옇게 바래고, 총을 놓아도 실눈이 남았다가 몇 초에 걸쳐 걷히며, 쏜 직후 귀가 '삐-' 울린다.
+/// - 쏜 뒤 여운: 실탄을 쏜 사람은 총을 놓아도 실눈이 남았다가 몇 초에 걸쳐 걷히며, 쏜 직후 귀가 '삐-' 울린다.
 /// - 사망: 자기 좌석이 죽으면(<c>player_died</c>) 화면이 거의 검게 덮인다.
 /// - 엔딩: 승자가 정해지면(<c>player_won</c>) 가운데에 결과 글자를 띄운다. 상대가 나가면(<c>opponent_disconnected</c>) 그 사실도 적는다.
 /// - 인트로: 새 게임(<c>Seating</c>)은 검은 화면에서 서서히 밝아지며 시작한다. 로비로 돌아가면 화면을 걷는다.
@@ -40,21 +42,24 @@ public class ScreenEffects : MonoBehaviour
     [Header("사격 실눈·먹먹함")]
     [SerializeField, Tooltip("쏘는 총. 비우면 씬에서 찾는다")] Gun m_Gun;
     [SerializeField, Min(0.01f), Tooltip("공격 턴이 시작된 뒤 (총을 잡기 전) 눈이 다 가늘어질 때까지 시간(초)")] float m_SquintCloseTime = 4f;
-    [SerializeField, Min(0.01f), Tooltip("총을 잡은 순간부터 눈이 다 가늘어질 때까지 시간(초). 잡자마자 효과가 들어오게 짧게")] float m_SquintGrabTime = 0.3f;
     [SerializeField, Min(0.01f), Tooltip("총을 놓은 뒤 다시 눈을 뜨는 시간(초)")] float m_SquintOpenTime = 0.8f;
     [SerializeField] Color m_SquintColor = Color.black;
-    [SerializeField, Range(0f, 1f), Tooltip("가장 가늘게 떴을 때 위아래 덮개 불투명도")] float m_SquintStrength = 0.85f;
-    [SerializeField, Range(1f, 45f), Tooltip("가늘게 떴을 때 시선 위아래로 맑게 남는 각도(도)")] float m_SquintClearAngle = 9f;
-    [SerializeField, Range(1f, 45f), Tooltip("맑은 곳에서 완전히 검어질 때까지 그라데이션 각도(도)")] float m_SquintSoftAngle = 14f;
+    [SerializeField, Range(0f, 1f), Tooltip("가장 가늘게 떴을 때 바깥쪽 어둠 불투명도")] float m_SquintStrength = 0.9f;
+    [SerializeField, Range(1f, 45f), Tooltip("가늘게 떴을 때 시선 좌우로 맑게 남는 각도(도). 네 방향 타원")] float m_SquintClearAngleH = 16f;
+    [SerializeField, Range(1f, 45f), Tooltip("가늘게 떴을 때 시선 위아래로 맑게 남는 각도(도)")] float m_SquintClearAngleV = 11f;
+    [SerializeField, Range(1.1f, 5f), Tooltip("맑은 타원의 이 배 거리에서 가장 진해진다")] float m_SquintSoftness = 2.6f;
+    [SerializeField, Range(0f, 1f), Tooltip("가장 가늘게 떴을 때 가운데도 이만큼 어두워진다")] float m_SquintCenterDim = 0.25f;
+    [SerializeField, Tooltip("흐림을 그리는 URP 렌더러 기능 (Full Screen Pass, SquintBlur 재질). 실눈일 때만 켠다. 비우면 흐림 없음")]
+    UnityEngine.Rendering.Universal.ScriptableRendererFeature m_SquintBlurFeature;
+    [SerializeField, Range(0f, 0.05f), Tooltip("가장 가늘게 떴을 때 가운데 흐림 (화면 높이 비율)")] float m_SquintCenterBlur = 0.004f;
+    [SerializeField, Range(0f, 0.1f), Tooltip("가장 가늘게 떴을 때 가장자리 흐림 (화면 높이 비율)")] float m_SquintEdgeBlur = 0.016f;
     [SerializeField, Tooltip("실눈과 함께 귀가 먹먹해지는지")] bool m_Muffle = true;
     [SerializeField, Range(100f, 5000f), Tooltip("가장 먹먹할 때 남는 소리 높이(Hz). 낮을수록 더 막힌 소리")] float m_MuffleCutoff = 700f;
     [SerializeField, Range(1f, 5f), Tooltip("막힌 소리 끝이 울리는 정도")] float m_MuffleResonance = 1.2f;
 
     [Header("쏜 뒤 여운 (쏜 사람만)")]
     [SerializeField, Range(0f, 1f), Tooltip("실탄을 쏜 직후 남는 실눈 정도 (1 = 가장 가늘게)")] float m_AfterShotSquint = 0.7f;
-    [SerializeField, Min(0.01f), Tooltip("쏜 뒤 남은 실눈·뿌연 막이 다 걷힐 때까지 시간(초)")] float m_AfterShotDuration = 6f;
-    [SerializeField, Tooltip("쏜 직후 시야를 덮는 뿌연 막 색")] Color m_HazeColor = new Color(0.8f, 0.78f, 0.74f, 1f);
-    [SerializeField, Range(0f, 1f), Tooltip("쏜 순간 뿌연 막 불투명도 (걷히면서 옅어진다)")] float m_HazeStrength = 0.55f;
+    [SerializeField, Min(0.01f), Tooltip("쏜 뒤 남은 실눈이 다 걷힐 때까지 시간(초)")] float m_AfterShotDuration = 6f;
     [SerializeField, Tooltip("쏜 직후 귀 울림 (Audio/EarRinging). 먹먹함 필터를 받지 않는다")] AudioClip m_RingingClip;
     [SerializeField, Range(0f, 1f)] float m_RingingVolume = 0.6f;
 
@@ -76,11 +81,14 @@ public class ScreenEffects : MonoBehaviour
     const float k_TextDistance = 1.2f;
 
     Image m_Vignette;
-    Image m_Haze;
     Image m_Fade;
-    Image m_SquintTop;
-    Image m_SquintBottom;
+    RawImage m_SquintVignette;
+    Image m_SquintDim;
+    Camera m_EyeCamera;
     float m_SquintWeight;
+    static readonly int k_BlurAmountId = Shader.PropertyToID("_SquintBlurAmount");
+    static readonly int k_BlurClearId = Shader.PropertyToID("_SquintBlurClear");
+    static readonly int k_BlurParamsId = Shader.PropertyToID("_SquintBlurParams");
     AudioLowPassFilter m_MuffleFilter;
     float m_AfterShotWeight;
     AudioSource m_RingingAudio;
@@ -107,12 +115,10 @@ public class ScreenEffects : MonoBehaviour
 
         var overlay = CreateCanvas("ScreenEffects", eye, k_CanvasDistance, -1);
         m_Vignette = CreateImage(overlay, "Vignette", CreateVignetteSprite());
-        // 쏜 뒤 뿌연 막은 실눈 덮개 아래에 그린다 (가늘게 뜬 눈 사이로 뿌옇게 보이게)
-        m_Haze = CreateImage(overlay, "Haze", null);
-        m_Haze.enabled = false;
-        var lid = CreateSquintSprite();
-        m_SquintTop = CreateSquintImage(overlay, "SquintTop", lid, false);
-        m_SquintBottom = CreateSquintImage(overlay, "SquintBottom", lid, true);
+        // 실눈: 가운데를 살짝 어둡게 하는 막 위에, 가운데 타원만 맑고 네 방향이 어두운 그림을 얹는다
+        m_SquintDim = CreateImage(overlay, "SquintDim", null);
+        m_SquintVignette = CreateSquintVignette(overlay);
+        m_EyeCamera = eye.GetComponent<Camera>();
         m_Fade = CreateImage(overlay, "Fade", null);
         SetAlpha(m_Vignette, 0f);
         SetAlpha(m_Fade, 0f);
@@ -151,6 +157,8 @@ public class ScreenEffects : MonoBehaviour
             m_Flow.StateMachine.StateChanged += OnStateChanged;
         GameEvents.Raised += OnEvent;
     }
+
+    void OnDisable() => SetBlur(0f, 1f);
 
     void OnDestroy()
     {
@@ -269,15 +277,11 @@ public class ScreenEffects : MonoBehaviour
         // 쏜 뒤에는 총을 놓아도 실눈이 조금 남았다가 서서히 걷힌다 (먹먹함도 그만큼 조금 남는다)
         m_AfterShotWeight = Mathf.MoveTowards(m_AfterShotWeight, 0f, Time.deltaTime / m_AfterShotDuration);
         var afterShot = m_AfterShotSquint * m_AfterShotWeight;
-        // 뿌연 막: 쏜 순간 가장 진하고 처음에 빨리, 뒤로 갈수록 천천히 걷힌다
-        var haze = m_HazeStrength * m_AfterShotWeight * m_AfterShotWeight;
-        m_Haze.enabled = haze > 0.001f;
-        m_Haze.color = new Color(m_HazeColor.r, m_HazeColor.g, m_HazeColor.b, haze);
         var squintTarget = squinting ? 1f : afterShot;
         if (m_SquintWeight > squintTarget)
             m_SquintWeight = Mathf.Max(squintTarget, m_SquintWeight - Time.deltaTime / m_SquintOpenTime);
         else
-            m_SquintWeight = Mathf.MoveTowards(m_SquintWeight, squintTarget, Time.deltaTime / (holding ? m_SquintGrabTime : squinting ? m_SquintCloseTime : m_SquintOpenTime));
+            m_SquintWeight = Mathf.MoveTowards(m_SquintWeight, squintTarget, Time.deltaTime / (holding ? Mathf.Max(0.01f, m_Gun.GrabFireDelay) : squinting ? m_SquintCloseTime : m_SquintOpenTime));
         UpdateSquint();
         UpdateMuffle(Mathf.SmoothStep(0f, 1f, m_SquintWeight));
     }
@@ -293,25 +297,50 @@ public class ScreenEffects : MonoBehaviour
         m_MuffleFilter.lowpassResonanceQ = Mathf.Lerp(1f, m_MuffleResonance, weight);
     }
 
-    // 위아래 덮개가 화면 밖에서 시선 쪽으로 내려온다 (눈꺼풀처럼). 0이면 화면 밖, 1이면 맑은 각도까지
+    // 네 방향 어둠이 화면 밖에서 시선 쪽으로 좁혀 들어오고, 가운데도 살짝 어두워지고, 바깥일수록 흐려진다.
+    // 0이면 아무것도 없고, 1이면 맑은 타원(좌우 m_SquintClearAngleH, 위아래 m_SquintClearAngleV)만 남는다
     void UpdateSquint()
     {
         var weight = Mathf.SmoothStep(0f, 1f, m_SquintWeight);
         var visible = weight > 0.001f;
-        m_SquintTop.enabled = visible;
-        m_SquintBottom.enabled = visible;
+        m_SquintVignette.enabled = visible;
+        m_SquintDim.enabled = visible;
+        // 맑은 타원 크기 배율: 막 감기 시작할 때는 화면 밖까지 넓다가 1로 좁혀진다
+        var clearScale = 1f + 4f * (1f - weight) * (1f - weight);
+        SetBlur(weight, clearScale);
         if (!visible)
             return;
 
-        var open = k_CanvasSize * 0.5f * 1000f;
-        var closed = Mathf.Tan(m_SquintClearAngle * Mathf.Deg2Rad) * k_CanvasDistance * 1000f;
-        var edge = Mathf.Lerp(open, closed, weight);
-        // 진하기도 내려오는 정도를 그대로 따라가서 한 번에 어두워지지 않는다
-        var color = new Color(m_SquintColor.r, m_SquintColor.g, m_SquintColor.b, m_SquintStrength * weight);
-        m_SquintTop.rectTransform.anchoredPosition = new Vector2(0f, edge);
-        m_SquintBottom.rectTransform.anchoredPosition = new Vector2(0f, -edge);
-        m_SquintTop.color = color;
-        m_SquintBottom.color = color;
+        // 그림을 확대해 보여 주면 맑은 타원이 커진다 (그림 밖은 가장자리 색, 곧 가장 진한 어둠이 이어진다)
+        var size = 1f / clearScale;
+        m_SquintVignette.uvRect = new Rect(0.5f - size * 0.5f, 0.5f - size * 0.5f, size, size);
+        m_SquintVignette.color = new Color(m_SquintColor.r, m_SquintColor.g, m_SquintColor.b, m_SquintStrength * weight);
+        m_SquintDim.color = new Color(m_SquintColor.r, m_SquintColor.g, m_SquintColor.b, m_SquintCenterDim * weight);
+    }
+
+    // 흐림 셰이더에 값을 넣고, 실눈일 때만 렌더러 기능을 켠다 (꺼 두면 성능 부담이 없다)
+    void SetBlur(float weight, float clearScale)
+    {
+        var on = m_SquintBlurFeature != null && weight > 0.001f && m_SquintEdgeBlur > 0f;
+        if (m_SquintBlurFeature != null && m_SquintBlurFeature.isActive != on)
+            m_SquintBlurFeature.SetActive(on);
+        if (!on)
+            return;
+
+        // 맑은 타원을 눈 화면 비율로 바꾼다 (화면 반 = 1)
+        var tanX = 1f;
+        var tanY = 1f;
+        if (m_EyeCamera != null)
+        {
+            var projection = m_EyeCamera.stereoEnabled ? m_EyeCamera.GetStereoProjectionMatrix(Camera.StereoscopicEye.Left) : m_EyeCamera.projectionMatrix;
+            tanX = 1f / projection.m00;
+            tanY = 1f / projection.m11;
+        }
+        var axisX = Mathf.Tan(m_SquintClearAngleH * Mathf.Deg2Rad) / tanX;
+        var axisY = Mathf.Tan(m_SquintClearAngleV * Mathf.Deg2Rad) / tanY;
+        Shader.SetGlobalFloat(k_BlurAmountId, weight);
+        Shader.SetGlobalFloat(k_BlurClearId, clearScale);
+        Shader.SetGlobalVector(k_BlurParamsId, new Vector4(m_SquintCenterBlur, m_SquintEdgeBlur, axisX, axisY));
     }
 
     // ── 덮개 ──
@@ -392,38 +421,45 @@ public class ScreenEffects : MonoBehaviour
         return image;
     }
 
-    // 덮개 하나: 아래 끝이 맑은 경계이고 위(화면 밖)로 갈수록 진해진다. 아래 덮개는 뒤집어 쓴다
-    Image CreateSquintImage(Canvas canvas, string name, Sprite sprite, bool flip)
+    // 화면 전체를 덮는 그림 하나: 가운데 타원(가늘게 떴을 때 맑은 각도)은 투명하고 바깥으로 갈수록 진하다.
+    // 가장자리 픽셀은 가장 진해서, 확대해 보여 줘도 그림 밖은 어둠이 이어진다 (UpdateSquint의 uvRect)
+    RawImage CreateSquintVignette(Canvas canvas)
     {
-        var image = CreateImage(canvas, name, sprite);
-        var rect = image.rectTransform;
-        var size = k_CanvasSize * 1000f;
-        rect.anchorMin = new Vector2(0.5f, 0.5f);
-        rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0f);
-        rect.sizeDelta = new Vector2(size, size);
-        if (flip)
-            rect.localRotation = Quaternion.Euler(0f, 0f, 180f);
-        return image;
-    }
+        var go = new GameObject("SquintVignette", typeof(RectTransform));
+        go.transform.SetParent(canvas.transform, false);
+        var rect = (RectTransform)go.transform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
 
-    // 세로 그라데이션: 아래 끝(맑은 경계)에서 그라데이션 각도만큼 올라가면 완전히 진해진다
-    Sprite CreateSquintSprite()
-    {
-        const int height = 256;
-        var texture = new Texture2D(1, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Squint" };
-        var clear = Mathf.Tan(m_SquintClearAngle * Mathf.Deg2Rad) * k_CanvasDistance;
-        var soft = Mathf.Tan((m_SquintClearAngle + m_SquintSoftAngle) * Mathf.Deg2Rad) * k_CanvasDistance - clear;
-        var pixels = new Color32[height];
-        for (var y = 0; y < height; y++)
+        const int size = 256;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Squint" };
+        // 그림 한 점이 시선에서 얼마나 떨어졌는지를 각도의 탄젠트로 잰다 (캔버스 반 폭 = halfTan)
+        var halfTan = k_CanvasSize * 0.5f / k_CanvasDistance;
+        var axisX = Mathf.Tan(m_SquintClearAngleH * Mathf.Deg2Rad);
+        var axisY = Mathf.Tan(m_SquintClearAngleV * Mathf.Deg2Rad);
+        var pixels = new Color32[size * size];
+        for (var y = 0; y < size; y++)
         {
-            var distance = (y + 0.5f) / height * k_CanvasSize;
-            var a = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(distance / soft));
-            pixels[y] = new Color32(255, 255, 255, (byte)(a * 255));
+            for (var x = 0; x < size; x++)
+            {
+                var tx = ((x + 0.5f) / size * 2f - 1f) * halfTan / axisX;
+                var ty = ((y + 0.5f) / size * 2f - 1f) * halfTan / axisY;
+                var distance = Mathf.Sqrt(tx * tx + ty * ty);
+                var a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f, m_SquintSoftness, distance));
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
         }
         texture.SetPixels32(pixels);
         texture.Apply();
-        return Sprite.Create(texture, new Rect(0, 0, 1, height), new Vector2(0.5f, 0.5f));
+
+        var image = go.AddComponent<RawImage>();
+        image.texture = texture;
+        image.material = m_OverlayMaterial;
+        image.raycastTarget = false;
+        image.enabled = false;
+        return image;
     }
 
     TMP_Text CreateText(Canvas canvas)

@@ -247,6 +247,16 @@ MonoBehaviour:
     Delay: 0
     MinDistance: 0.5
     MaxDistance: 15
+  - EventName: player_collapsed
+    Clips:
+    - {fileID: 8300000, guid: c8e625583c0e14c46a66ff2690e42601, type: 3}
+    Location: 7
+    Audience: 0
+    Volume: 1
+    PitchJitter: 0.05
+    Delay: 0
+    MinDistance: 0.5
+    MaxDistance: 15
   - EventName: player_won
     Clips:
     - {fileID: 8300000, guid: 3cdaf583ec4152145ba43100d8050f1f, type: 3}

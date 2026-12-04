@@ -50,6 +50,7 @@
 | 상태 | 비명 | `player_hurt` (몸통·팔을 맞고 살아 있을 때) | 맞은 사람 위치 | 완료 |
 | | 숨찬 소리, 심장박동 (약 7초) | `player_wounded` | 맞은 사람 기기에서만 | 완료 |
 | | 귀 울림 '삐-' (약 5초, 서서히 사라짐) | 실탄을 쏜 순간, 쏜 사람만. `ScreenEffects` → `Ringing Clip` 칸 (`Audio/EarRinging.wav`) | 쏜 사람 귀에서 바로 (먹먹함 없이) | 완료 |
+| | 털썩 쓰러지는 소리 (몸이 의자·테이블에 무겁게, 0.65초) | `player_collapsed` | 공간 음향 (쓰러진 자리) | 완료 (Mirelo) |
 | | 정적 (배경음을 잠깐 죽임) | `player_died`, 방아쇠(`hammer_cock`) | 전체 | 코드로 처리 (파일 필요 없음) |
 
 - 총 소리 3개(공이치기·발사·빈 약실)는 연결 창의 "총 소리" 탭에서 `gun_hammer`, `gun_fire`, `gun_dry_fire`를 연결했다. 비우면 그 소리는 나지 않는다.
@@ -66,7 +67,7 @@
 | 로비 대기 음악 (반복) | `Lobby`. 착석하면 0단계 배경음으로 겹쳐 넘어간다. `DreadAtmosphere` → `Lobby Music` 칸 (`Audio/Music/LobbyMusic.wav`, 우주 공간처럼 울리는 낮은 드론) | 완료 |
 | 사격 배경음 (반복) | 총 지급·사수 턴 동안 단계 배경음 대신 나오고 점점 빨라진다. GameFlow의 `DreadAtmosphere` → `Shooter Music` 칸 (`Audio/Music/ShooterMusic.wav`, 8초, 1초마다 북소리) | 완료 |
 | 심장박동 (반복, 한 번 뛰는 길이) | 사수 턴 동안 점점 커지고 빨라진다 (0.5 → 1, 사수 기기는 0.8배). `DreadAtmosphere` → `Heartbeat` 칸 (`Audio/Heartbeat.wav`) | 완료 |
-| 숨이 막혀 가쁜 호흡 (반복, 20초, 2.5초에 한 번) | 사수 턴 동안 양쪽 모두 점점 커지고 빨라진다 (0.35 → 0.8). `DreadAtmosphere` → `Breathing` 칸 (`Audio/Breathing.wav`, Mirelo) | 완료 |
+| 숨이 막혀 가쁜 호흡 (반복, 20초, 2.5초에 한 번) | 한 발을 쏘면(`shot_*`) 양쪽 모두 0.8 크기, 1.2배 빠르기로 몰아쉬다가 8초에 걸쳐 느려지고 잦아든다 (뒤쪽 4초 동안 사라짐). `DreadAtmosphere` → `Breathing` 칸 (`Audio/Breathing.wav`, Mirelo) | 완료 |
 | 공포 단계별 배경음 (단계 0~3, 반복) | 공포 단계가 바뀔 때 겹쳐 넘어감. `DreadAtmosphere` → Levels의 `Music` 칸 (`Audio/Music/Dread0~3.wav`, 약 20초). 단계가 오를수록 파일 자체를 3dB씩 크게 만들었다 | 완료 |
 | 엔딩 음악 | 승패가 갈린 뒤(`GameOver`, 승리 대사 동안 최소 3초) 나오고 로비 곡으로 겹쳐 넘어간다. `DreadAtmosphere` → `Ending Music` 칸 (`Audio/Music/EndingMusic.wav`, 귀 울림 + 낮은 드론) | 완료 |
 
@@ -77,11 +78,11 @@
 - 녹음이 없는 대사는 자막만 뜬다.
 - 2절의 진행자 대사를 **대사 id별로 한 파일씩** 녹음해 `Assets/_Project/Audio/Voice/`에 넣는다 (예: `gh01.wav`). 저음 + 변조 목소리.
 - `{bullets}`가 들어간 대사는 숫자(1~6)마다 따로 녹음해 `gh01_1.wav` ~ `gh01_6.wav`로 넣는다. 숫자별 녹음이 없으면 `gh01.wav`를 쓴다.
-- `{order}`가 들어간 대사(`qi01`)는 순서마다 `qi01_1.wav`(첫 번째) ~ `qi01_10.wav`(열 번째)로 넣는다.
+- `{order}`가 들어간 대사(`qi01`)는 순서마다 `qi01_1.wav`(첫 번째) ~ `qi01_10.wav`(열 번째)로 넣는다. 열한 번째부터는 순서를 세지 않고 "자, 다음 문제다."(`qn01`) 녹음 하나를 쓴다.
 - 연결 창(**BombDefuse > Sound Hookup**)의 "진행자 목소리" 탭 → **녹음 목록 내보내기**를 누르면 녹음할 대사와 파일 이름이 `Audio/Voice/recording_list.csv`로 나온다. 넣은 뒤 **폴더에서 자동 연결**.
 - 녹음은 진행자 모델 위치에서 나고, 녹음이 자막보다 길면 진행자가 녹음이 끝날 때까지 기다린다.
-- 상태: 완료 (78개). `su02` "쏴라."는 따로 받은 녹음(`su02.mp3`)
-- 목소리 효과(높이, 저역·고역, 찌그러짐, 울렁임, 메아리, 잔향)는 녹음 파일을 바꾸지 않고 게임에서 입힌다. 메뉴 **BombDefuse > Host Voice**에서 고치고 대사별로 원래 목소리와 비교해 듣는다 (`Data/HostVoiceSettings.asset`). 높이를 낮추면 말도 느려지고 대사 대기 시간이 그만큼 늘어난다
+- 상태: 완료 (83개). `su02` "쏴라."와 `dw01`~`dw03`(공포 단계 상승 뒤), `qn01`(다음 문제), `pc01`("축하한다.")은 따로 받은 녹음(mp3)
+- 목소리 효과(높이, 저역·고역, 찌그러짐, 울렁임, 메아리, 잔향, 잡음)는 녹음 파일을 바꾸지 않고 게임에서 입힌다. 메뉴 **BombDefuse > Host Voice**에서 고치고 대사별로 원래 목소리와 비교해 듣는다 (`Data/HostVoiceSettings.asset`). 높이를 낮추면 말도 느려지고 대사 대기 시간이 그만큼 늘어난다
 
 ## 2. 자막 (진행자 대사)
 

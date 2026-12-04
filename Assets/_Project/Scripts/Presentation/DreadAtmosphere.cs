@@ -10,6 +10,8 @@ using UnityEngine.Serialization;
 ///   새 게임(Seating)과 로비에서 0으로 돌아간다 (벽은 바로 제자리).
 /// - 대상 조명: 총 지급·사수 턴 동안 사수의 상대 머리 위에서 비춘다 (<c>gun_handover</c>의 Target).
 /// - 사격 배경음: 총 지급·사수 턴 동안 단계 배경음 대신 나오고, 시간이 갈수록 빨라진다. 심장박동도 점점 커지고 빨라진다 (표적 기기에서 크게, 사수 기기에서 작게). 끝나면 단계 배경음이 돌아온다.
+/// - 호흡: 한 발 쏜 결과(<c>shot_*</c>)가 나면 가쁘게 몰아쉬다가 몇 초에 걸쳐 잦아든다 (양쪽 모두).
+/// - 지진: 단계가 오를 때 방이 흔들리고, 벽이 다가오는 동안 이 기기 사람의 시야도 지진처럼 흔들린다.
 /// - 정적: 방아쇠를 당긴 순간(<c>hammer_cock</c>)과 사망(<c>player_died</c>) 때 배경음을 잠깐 죽인다.
 /// 이벤트와 상태는 네트워크로 전달되므로 클라이언트에서도 같이 바뀐다. 제한시간·난이도는 진행 쪽(<see cref="GameFlowController"/>)이 바꾼다.
 /// </summary>
@@ -46,6 +48,9 @@ public class DreadAtmosphere : MonoBehaviour
     [SerializeField, Min(0f), Tooltip("흔들림 시간(초)")] float m_ShakeDuration = 1.5f;
     [SerializeField, Tooltip("단계가 오르면 방 가운데로 다가오는 벽들 (방 오브젝트의 자식)")] Transform[] m_Walls;
     [SerializeField, Min(0.01f), Tooltip("조명이 다시 켜진 뒤 벽이 새 거리까지 다가오는 시간(초)")] float m_WallMoveTime = 4f;
+    [SerializeField, Min(0f), Tooltip("지진: 벽이 다가오는 동안 시야가 흔들리는 거리(m). 0이면 시야는 흔들지 않는다")] float m_QuakeViewAmplitude = 0.012f;
+    [SerializeField, Min(0f), Tooltip("지진: 시야가 기울어지는 각도(도)")] float m_QuakeViewAngle = 0.8f;
+    [SerializeField, Min(0.1f), Tooltip("지진: 흔들림 빠르기")] float m_QuakeFrequency = 9f;
 
     [Header("대상 조명")]
     [SerializeField, FormerlySerializedAs("m_GunLight"), Tooltip("총 지급·사수 턴 동안 사수의 상대 머리 위에서 비추는 조명")] Light m_TargetLight;
@@ -66,10 +71,10 @@ public class DreadAtmosphere : MonoBehaviour
     [SerializeField, Range(0f, 1f), Tooltip("심장박동 마지막 음량")] float m_HeartbeatMaxVolume = 1f;
     [SerializeField, Tooltip("사수 턴이 끝날 무렵 심장박동 속도")] float m_HeartbeatMaxPitch = 1.6f;
     [SerializeField, Range(0f, 1f), Tooltip("표적이 아닌 기기(사수)의 심장박동 음량 배율. 표적 기기는 그대로 크게 듣는다")] float m_ShooterHeartbeatScale = 0.8f;
-    [SerializeField, Tooltip("사수 턴 동안 점점 거칠어지는 호흡 (반복, Audio/Breathing). 양쪽 모두 듣는다. 비우면 없음")] AudioClip m_Breathing;
-    [SerializeField, Range(0f, 1f), Tooltip("호흡 처음 음량")] float m_BreathingStartVolume = 0.35f;
-    [SerializeField, Range(0f, 1f), Tooltip("호흡 마지막 음량")] float m_BreathingMaxVolume = 0.8f;
-    [SerializeField, Tooltip("사수 턴이 끝날 무렵 호흡 속도")] float m_BreathingMaxPitch = 1.2f;
+    [SerializeField, Tooltip("총을 쏜 뒤 나오는 가쁜 호흡 (반복, Audio/Breathing). 양쪽 모두 듣는다. 비우면 없음")] AudioClip m_Breathing;
+    [SerializeField, Range(0f, 1f), Tooltip("쏜 직후 호흡 음량. 점점 잦아든다")] float m_BreathingMaxVolume = 0.8f;
+    [SerializeField, Tooltip("쏜 직후 호흡 속도. 잦아들며 1로 돌아온다")] float m_BreathingMaxPitch = 1.2f;
+    [SerializeField, Min(0.1f), Tooltip("쏜 뒤 호흡이 이어지는 시간(초). 뒤쪽 절반 동안 잦아든다")] float m_BreathingAfterShot = 8f;
     [SerializeField, Min(0.01f), Tooltip("사격 배경음이 들어오고 나가는 시간(초)")] float m_ShooterFade = 0.8f;
     [SerializeField, Min(0f), Tooltip("방아쇠를 당긴 뒤 배경음을 죽이는 시간(초). 공이치기 지연보다 조금 길게")] float m_TriggerSilence = 1.2f;
     [SerializeField, Min(0f), Tooltip("사망 뒤 배경음을 죽이는 시간(초)")] float m_DeathSilence = 4f;
@@ -94,6 +99,11 @@ public class DreadAtmosphere : MonoBehaviour
     float m_WallFrom;
     float m_WallMoveStart;
     bool m_WallSoundPending;
+    // 지진 시야 흔들림: XR Origin의 카메라 오프셋을 흔든다 (손도 같이 흔들린다)
+    Transform m_QuakeView;
+    Vector3 m_QuakeViewBase;
+    Quaternion m_QuakeViewBaseRotation;
+    bool m_QuakeViewShaking;
 
     float m_TargetLightLevel;
     bool m_ShooterPhase;
@@ -110,6 +120,7 @@ public class DreadAtmosphere : MonoBehaviour
     AudioSource m_HeartbeatSource;
     AudioSource m_BreathingSource;
     float m_ShooterLevel;
+    float m_BreathStart = -999f;
     float m_SilenceUntil;
     float m_Duck = 1f;
     bool m_InLobby;
@@ -149,6 +160,10 @@ public class DreadAtmosphere : MonoBehaviour
                     m_WallBodies[i] = m_Walls[i].GetComponent<Rigidbody>();
                 }
         }
+
+        var origin = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
+        if (origin != null)
+            m_QuakeView = origin.CameraFloorOffsetObject != null ? origin.CameraFloorOffsetObject.transform : null;
 
         m_FlickerSeed = UnityEngine.Random.value * 100f;
         m_InLobby = m_Flow == null || m_Flow.StateMachine.Current == GameState.Lobby;
@@ -193,6 +208,11 @@ public class DreadAtmosphere : MonoBehaviour
             case "player_died":
                 Silence(m_DeathSilence);
                 break;
+            default:
+                // 한 발 쏜 결과(shot_hit_opponent, shot_miss, shot_blank_self 등)가 나면 숨을 몰아쉰다
+                if (gameEvent.Name.StartsWith("shot_"))
+                    m_BreathStart = Time.time;
+                break;
         }
     }
 
@@ -202,6 +222,7 @@ public class DreadAtmosphere : MonoBehaviour
         {
             // 로비 곡과 0단계 배경음 사이, 엔딩 곡에서 로비 곡으로는 겹쳐 넘어간다
             m_InLobby = next == GameState.Lobby;
+            m_BreathStart = -999f;
             SetLevel(0, true, fadeMusic: true);
         }
         else if (next == GameState.GameOver && m_EndingMusic != null)
@@ -288,6 +309,7 @@ public class DreadAtmosphere : MonoBehaviour
         Apply();
         ApplyWalls(false);
         UpdateShake();
+        UpdateQuakeView();
         UpdateTargetLight();
         UpdateMusic();
     }
@@ -361,6 +383,45 @@ public class DreadAtmosphere : MonoBehaviour
         var time = Time.time * 30f;
         var offset = new Vector3(Mathf.PerlinNoise(time, 1.3f) - 0.5f, (Mathf.PerlinNoise(time, 7.1f) - 0.5f) * 0.5f, Mathf.PerlinNoise(time, 4.7f) - 0.5f) * 2f;
         m_ShakeRoot.localPosition = m_ShakeBase + offset * strength;
+    }
+
+    // 지진: 쿵 하는 순간 크게 흔들리고, 벽이 다가오는 동안 우르르 계속 흔들리다가 벽이 멈추면 잦아든다
+    void UpdateQuakeView()
+    {
+        if (m_QuakeView == null)
+            return;
+
+        var bang = m_ShakeUntil > Time.time ? (m_ShakeUntil - Time.time) / Mathf.Max(0.01f, m_ShakeDuration) : 0f;
+        var wallProgress = (Time.time - m_WallMoveStart) / m_WallMoveTime;
+        var rumble = wallProgress > 0f && wallProgress < 1f && m_WallFrom > m_Levels[m_Level].WallDistance + 0.001f
+            ? Mathf.Sin(Mathf.Clamp01(wallProgress) * Mathf.PI) * 0.6f + 0.4f * (1f - wallProgress)
+            : 0f;
+        var strength = Mathf.Max(bang, rumble);
+
+        if (strength <= 0.001f || m_QuakeViewAmplitude <= 0f)
+        {
+            if (m_QuakeViewShaking)
+            {
+                m_QuakeView.SetLocalPositionAndRotation(m_QuakeViewBase, m_QuakeViewBaseRotation);
+                m_QuakeViewShaking = false;
+            }
+            return;
+        }
+
+        // 흔들기 시작할 때 원래 자리를 기억한다 (XR Origin이 바닥 높이를 정한 뒤)
+        if (!m_QuakeViewShaking)
+        {
+            m_QuakeViewBase = m_QuakeView.localPosition;
+            m_QuakeViewBaseRotation = m_QuakeView.localRotation;
+            m_QuakeViewShaking = true;
+        }
+
+        var t = Time.time * m_QuakeFrequency;
+        var offset = new Vector3(Mathf.PerlinNoise(t, 11.3f) - 0.5f, (Mathf.PerlinNoise(t, 17.9f) - 0.5f) * 0.6f, Mathf.PerlinNoise(t, 23.1f) - 0.5f) * 2f;
+        var tilt = new Vector3(Mathf.PerlinNoise(t * 0.7f, 31.7f) - 0.5f, 0f, Mathf.PerlinNoise(t * 0.7f, 41.3f) - 0.5f) * 2f;
+        m_QuakeView.SetLocalPositionAndRotation(
+            m_QuakeViewBase + offset * (m_QuakeViewAmplitude * strength),
+            m_QuakeViewBaseRotation * Quaternion.Euler(tilt * (m_QuakeViewAngle * strength)));
     }
 
     // 1 = 평소 밝기. 대부분은 조금씩 떨리고, 가끔 확 꺼졌다 돌아온다. 세기만 바꿔서 성능 부담이 없다 (03 문서 위험 표)
@@ -458,9 +519,13 @@ public class DreadAtmosphere : MonoBehaviour
         if (!isTarget)
             heartbeatVolume *= m_ShooterHeartbeatScale;
         UpdateLoop(m_HeartbeatSource, m_ShooterLevel * heartbeatVolume, Mathf.Lerp(1f, m_HeartbeatMaxPitch, progress), m_ShooterPhase);
-        // 호흡도 턴이 진행될수록 커지고 빨라진다 (양쪽 모두)
-        var breathingVolume = Mathf.Lerp(m_BreathingStartVolume, m_BreathingMaxVolume, progress);
-        UpdateLoop(m_BreathingSource, m_ShooterLevel * breathingVolume * m_Duck, Mathf.Lerp(1f, m_BreathingMaxPitch, progress), m_ShooterPhase);
+        // 호흡은 쏜 직후 가장 거칠고, 시간이 지나며 느려지고 잦아든다 (양쪽 모두). 정적을 받지 않는다
+        var breathElapsed = Time.time - m_BreathStart;
+        var breathing = breathElapsed >= 0f && breathElapsed < m_BreathingAfterShot;
+        var breathLevel = breathing
+            ? Mathf.Clamp01(breathElapsed / 0.3f) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(m_BreathingAfterShot * 0.5f, m_BreathingAfterShot, breathElapsed)))
+            : 0f;
+        UpdateLoop(m_BreathingSource, breathLevel * m_BreathingMaxVolume, Mathf.Lerp(m_BreathingMaxPitch, 1f, breathElapsed / m_BreathingAfterShot), breathing);
     }
 
     static void UpdateLoop(AudioSource source, float volume, float pitch, bool wanted)

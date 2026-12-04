@@ -65,6 +65,17 @@ public class HostDialogue : MonoBehaviour
             m_VoiceEffects.Apply(m_VoiceSource);
     }
 
+    // 잡음을 섞은 녹음을 처음 말할 때 만들면 그 프레임이 끊기므로 시작할 때 모두 만들어 둔다
+    void Start()
+    {
+        if (m_VoiceEffects == null || m_Voice == null || m_VoiceEffects.Noise <= 0.001f)
+            return;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var entry in m_Voice.Entries)
+            m_VoiceEffects.WithNoise(entry.Clip);
+        Debug.Log($"[Host] 녹음 {m_Voice.Entries.Count}개에 잡음을 섞어 둠 ({watch.ElapsedMilliseconds}ms)", this);
+    }
+
 #if UNITY_EDITOR
     // 에디터에서는 Play 중에 Host Voice 창으로 고친 값을 바로 듣게 한다
     void Update()
@@ -141,7 +152,7 @@ public class HostDialogue : MonoBehaviour
         m_VoiceSource.Stop();
         if (clip == null)
             return;
-        m_VoiceSource.clip = clip;
+        m_VoiceSource.clip = m_VoiceEffects != null ? m_VoiceEffects.WithNoise(clip) : clip;
         m_VoiceSource.Play();
     }
 }

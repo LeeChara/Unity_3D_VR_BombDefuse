@@ -19,6 +19,7 @@ public class HostVoiceSettings : ScriptableObject
     [Range(10f, 1000f), Tooltip("메아리 간격(ms)")] public float EchoDelayMs = 180f;
     [Range(0f, 0.95f), Tooltip("메아리가 줄어드는 정도 (클수록 오래 남음)")] public float EchoDecay = 0.4f;
     [Tooltip("공간 잔향 (Off = 끔)")] public AudioReverbPreset Reverb = AudioReverbPreset.Off;
+    [Range(0f, 1f), Tooltip("낡은 라디오 같은 부드러운 쉬— 잡음 (0 = 끔). 말하는 동안만 난다")] public float Noise;
 
     /// <summary>이 소리 재생기에 효과를 건다. 필요한 필터를 같은 오브젝트에 붙이고, 쓰지 않는 필터는 끈다.</summary>
     public void Apply(AudioSource source)
@@ -70,7 +71,11 @@ public class HostVoiceSettings : ScriptableObject
         var reverb = Get<AudioReverbFilter>(go, Reverb != AudioReverbPreset.Off);
         if (reverb != null)
             reverb.reverbPreset = Reverb;
+
     }
+
+    /// <summary>잡음(<see cref="Noise"/>)을 섞은 녹음. 잡음은 필터가 아니라 녹음 사본에 섞는다 (<see cref="VoiceNoise"/>).</summary>
+    public AudioClip WithNoise(AudioClip clip) => VoiceNoise.Apply(clip, Noise);
 
     /// <summary>효과를 모두 끈다 (원래 목소리).</summary>
     public static void Clear(AudioSource source)
