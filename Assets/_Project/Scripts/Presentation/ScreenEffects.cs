@@ -12,7 +12,7 @@ using UnityEngine.UI;
 ///   네 방향에서 어둠이 서서히 좁혀 들어와 실눈을 뜬 것처럼 가운데 타원만 또렷하고, 가운데도 살짝 어두워지며,
 ///   바깥으로 갈수록 흐려진다 (흐림은 URP Full Screen Pass + SquintBlur 셰이더, 투명 물체 전에 그려서 자막·안내는 또렷하다).
 ///   같은 속도로 귀가 먹먹해진다 (듣는 쪽 저역 필터).
-///   총을 잡은 순간부터 총의 발사 대기 시간(<see cref="Gun.GrabFireDelay"/>) 동안 서서히 다 가늘어지고, 그때부터 쏠 수 있다.
+///   총을 잡으면 <see cref="m_SquintGrabCloseTime"/>(5초)에 걸쳐 서서히 다 가늘어진다. 쏠 수 있는 시점은 총의 발사 대기 시간(<see cref="Gun.GrabFireDelay"/>)이 정하고, 실눈이 덜 찼어도 쏠 수 있다.
 ///   턴이 끝나고 총을 놓으면 다시 뜨고 들린다.
 /// - 쏜 뒤 여운: 실탄을 쏜 사람은 총을 놓아도 실눈이 남았다가 몇 초에 걸쳐 걷히며, 쏜 직후 귀가 '삐-' 울린다.
 /// - 사망: 자기 좌석이 죽으면(<c>player_died</c>) 화면이 거의 검게 덮인다.
@@ -42,6 +42,7 @@ public class ScreenEffects : MonoBehaviour
     [Header("사격 실눈·먹먹함")]
     [SerializeField, Tooltip("쏘는 총. 비우면 씬에서 찾는다")] Gun m_Gun;
     [SerializeField, Min(0.01f), Tooltip("공격 턴이 시작된 뒤 (총을 잡기 전) 눈이 다 가늘어질 때까지 시간(초)")] float m_SquintCloseTime = 4f;
+    [SerializeField, Min(0.01f), Tooltip("총을 잡은 뒤 효과가 없는 상태에서 가장 가늘어질 때까지 시간(초). 흐림·어둠·먹먹함이 이만큼에 걸쳐 차오른다")] float m_SquintGrabCloseTime = 5f;
     [SerializeField, Min(0.01f), Tooltip("총을 놓은 뒤 다시 눈을 뜨는 시간(초)")] float m_SquintOpenTime = 0.8f;
     [SerializeField] Color m_SquintColor = Color.black;
     [SerializeField, Range(0f, 1f), Tooltip("가장 가늘게 떴을 때 바깥쪽 어둠 불투명도")] float m_SquintStrength = 0.9f;
@@ -281,7 +282,7 @@ public class ScreenEffects : MonoBehaviour
         if (m_SquintWeight > squintTarget)
             m_SquintWeight = Mathf.Max(squintTarget, m_SquintWeight - Time.deltaTime / m_SquintOpenTime);
         else
-            m_SquintWeight = Mathf.MoveTowards(m_SquintWeight, squintTarget, Time.deltaTime / (holding ? Mathf.Max(0.01f, m_Gun.GrabFireDelay) : squinting ? m_SquintCloseTime : m_SquintOpenTime));
+            m_SquintWeight = Mathf.MoveTowards(m_SquintWeight, squintTarget, Time.deltaTime / (holding ? m_SquintGrabCloseTime : squinting ? m_SquintCloseTime : m_SquintOpenTime));
         UpdateSquint();
         UpdateMuffle(Mathf.SmoothStep(0f, 1f, m_SquintWeight));
     }

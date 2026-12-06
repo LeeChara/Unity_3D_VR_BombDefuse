@@ -48,6 +48,8 @@ public class GameFlowController : MonoBehaviour
     [SerializeField, Min(0f), Tooltip("총이 나오고 쏘지 않으면 진행자가 재촉하기까지(초)")] float m_UrgeDelay = 7f;
     [SerializeField, Min(1f), Tooltip("그 뒤로 재촉하는 간격(초)")] float m_UrgeInterval = 7f;
     [SerializeField, Min(0f), Tooltip("쏜 뒤 총을 치우기까지(초)")] float m_ShotResultDelay = 1f;
+    [SerializeField, Min(0f), Tooltip("상대를 쐈는데 공포탄이면 총을 치운 뒤 진행자가 말하기 전에 더 쉬는 시간(초). 두 사람의 반응이 라운드의 마지막 소리가 되게")] float m_BlankPause = 2f;
+    [SerializeField, Tooltip("사수 턴 동안 퀴즈 화면 시간 줄과 째깍 소리로 남은 시간을 보여 준다. 방아쇠를 당기면 멈춘다")] bool m_ShooterClock = true;
     [SerializeField, Min(0f), Tooltip("결과 브리핑 최소 시간(초)")] float m_HostReactionDuration = 1.5f;
     [SerializeField, Min(0f), Tooltip("양측 패널티(공포 단계가 오르는 연출) 시간(초). 쿵·암전 → 조명 → 벽이 다가옴이 끝나고 한숨 돌릴 때까지")] float m_PenaltyDuration = 8f;
     [SerializeField, Min(0f), Tooltip("게임이 끝나고 처음부터 다시 시작하기까지 최소 시간(초)")] float m_RestartDelay = 3f;
@@ -63,6 +65,11 @@ public class GameFlowController : MonoBehaviour
     // 총이 지금 놓인 좌석 (클라이언트도 안다). 총을 직접 만지는 이벤트를 낼 기기를 정한다
     int m_PresentedSeat;
     Coroutine m_ShooterTimer;
+    // 마지막으로 방아쇠를 당긴 시각 (hammer_cock은 사수 기기에서 나서 네트워크로 온다). 공이치기 중에는 제한시간으로 총을 거두지 않는다
+    float m_HammerCockTime = -999f;
+    // 사수 턴 시계 (양쪽 기기)
+    float m_ShooterTurnStart;
+    bool m_ShooterClockFrozen;
     Coroutine m_SeatingRoutine;
     bool m_PressureSaid;
     // 이번 사수 턴에 실탄이 맞은 부위 (결과 브리핑에서 부위 대사를 고른다). 없으면 null
@@ -211,6 +218,7 @@ public class GameFlowController : MonoBehaviour
 
     void OnEnable()
     {
+        GameEvents.Raised += OnGameEvent;
         foreach (var terminal in m_Terminals)
             if (terminal != null)
                 terminal.AnswerPressed += OnAnswerPressed;
@@ -232,6 +240,7 @@ public class GameFlowController : MonoBehaviour
 
     void OnDisable()
     {
+        GameEvents.Raised -= OnGameEvent;
         foreach (var terminal in m_Terminals)
             if (terminal != null)
                 terminal.AnswerPressed -= OnAnswerPressed;
@@ -252,6 +261,7 @@ public class GameFlowController : MonoBehaviour
 
     void Update()
     {
+        UpdateShooterClock();
         if (m_StateMachine.Current != GameState.QuizActive || m_Round == null || m_Round.IsResolved)
             return;
 
@@ -271,6 +281,20 @@ public class GameFlowController : MonoBehaviour
         }
     }
 
+    // 사수 턴 시계: 양쪽 기기가 상태를 받은 때부터 각자 잰다. 방아쇠를 당기면(hammer_cock) 멈추고, 한 번 더 쏘게 되면(shoot_again) 다시 간다
+    void UpdateShooterClock()
+    {
+        if (!m_ShooterClock || m_ShooterClockFrozen || m_StateMachine.Current != GameState.ShooterTurn)
+            return;
+
+        var limit = ShooterTurnTimeLimit;
+        var left = limit - (Time.time - m_ShooterTurnStart);
+        if (left > 0f)
+            m_Board.SetRemainingTime(left / limit, left);
+        else
+            m_Board.SetRemainingTime(0f);
+    }
+
     // ── 상태 이동 ──
 
     void GoTo(GameState next)
@@ -282,6 +306,12 @@ public class GameFlowController : MonoBehaviour
     void OnStateChanged(GameState previous, GameState next)
     {
         Debug.Log($"[Flow] {previous} → {next}", this);
+
+        if (next == GameState.ShooterTurn)
+        {
+            m_ShooterTurnStart = Time.time;
+            m_ShooterClockFrozen = false;
+        }
 
         // 새 문제 안내 동안에는 지난 문제를 지운다 (클라이언트도 상태를 받아 같이 지운다)
         if (next == GameState.QuizActive)
@@ -827,9 +857,12 @@ public class GameFlowController : MonoBehaviour
     {
         var end = Time.time + m_Config.ShooterTurnTimeLimit;
         var nextUrge = Time.time + m_UrgeDelay;
-        while (Time.time < end)
+        // 시간이 다 돼도 방아쇠를 당긴 뒤 공이치기가 끝나기 전이면 발사를 기다린다 (발사하면 EndShooterTurn이 이 타이머를 멈춘다)
+        while (Time.time < end || Time.time < m_HammerCockTime + m_Config.HammerDelay + 1f)
         {
-            if (Time.time >= nextUrge && end - Time.time > 2f)
+            // 방아쇠를 당긴 뒤 발사까지는 재촉하지 않는다 (정적)
+            var cocking = Time.time < m_HammerCockTime + m_Config.HammerDelay + 1f;
+            if (Time.time >= nextUrge && end - Time.time > 2f && !cocking)
             {
                 Say("shooter_urge");
                 nextUrge = Time.time + m_UrgeInterval;
@@ -898,6 +931,8 @@ public class GameFlowController : MonoBehaviour
         yield return new WaitForSeconds(m_ShotResultDelay);
         WithdrawGun();
         GunWithdrawn?.Invoke();
+        if (m_ShotReaction == "shot_blank_opponent")
+            yield return new WaitForSeconds(m_BlankPause);
 
         // 결과 브리핑: 사격 결과(또는 총알 넣기·시간 초과)에 반응하고, 진행자가 장전했으면 바뀐 총알 수를 알려 준다.
         // 누가 죽었으면 장전 안내는 건너뛰고 바로 사망으로 넘어간다 (게임이 끝나므로 총알 수는 의미가 없다)
@@ -977,6 +1012,17 @@ public class GameFlowController : MonoBehaviour
     void OnCylinderOpened() => RaiseFromShooter("cylinder_opened");
     void OnBulletInserted(int bullets) => RaiseFromShooter("bullet_inserted", bullets);
     void OnHammerCocked() => RaiseFromShooter("hammer_cock");
+
+    void OnGameEvent(GameEvent gameEvent)
+    {
+        if (gameEvent.Name == "hammer_cock")
+        {
+            m_HammerCockTime = Time.time;
+            m_ShooterClockFrozen = true;
+        }
+        else if (gameEvent.Name == "shoot_again")
+            m_ShooterClockFrozen = false;
+    }
 
     // ── 상대 이탈 ──
 

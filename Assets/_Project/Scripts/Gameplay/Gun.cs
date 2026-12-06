@@ -732,7 +732,7 @@ public class Gun : MonoBehaviour
     {
         if (!IsEquipped || IsTriggerLocked || m_IsCocking || Time.time < m_NextFireTime)
             return false;
-        // 잡자마자는 못 쏜다. 실눈이 다 감길 때까지 기다린다
+        // 잡자마자는 못 쏜다. 발사 대기 시간(GrabFireDelay)이 지나야 한다 (실눈은 그보다 천천히 감긴다)
         if (!IsReadyToFire)
             return false;
         if (IsCylinderOpen)

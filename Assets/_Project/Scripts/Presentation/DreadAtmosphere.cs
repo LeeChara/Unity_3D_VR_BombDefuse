@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Serialization;
 
 /// <summary>
-/// 방 분위기 연출. 공포 단계(docs/01_rules_essential.md 7절) 하나로 조명·환경광·진행자 조명·배경음·벽 위치를 함께 바꾸고,
+/// 방 분위기 연출. 공포 단계(docs/01_rules_essential.md 7절) 하나로 조명·환경광·진행자 조명·소품 빛·배경음·벽 위치를 함께 바꾸고,
 /// 진행 상태에 따라 대상 조명·사격 배경음·심장박동·정적을 더한다.
 /// - 공포 단계: <c>dread_changed</c>(새 단계)를 받으면 쿵 하고 방이 흔들리며 조명이 꺼진다. 어둠이 이어지다가 새 단계 조명(흰색 또는 붉은색)이 천천히 켜지고,
 ///   그 뒤로 벽이 정해진 시간 동안 천천히 다가온다. 진행 쪽은 이 연출이 끝날 때까지 기다린다 (<see cref="GameFlowController"/>의 Penalty Duration).
@@ -25,6 +25,8 @@ public class DreadAtmosphere : MonoBehaviour
         [Range(0f, 1f), Tooltip("깜빡임 세기. 0이면 안 깜빡인다")] public float Flicker;
         [Tooltip("환경광 색 (그림자 속 밝기)")] public Color Ambient = new Color(0.12f, 0.12f, 0.12f);
         [Tooltip("진행자만 비추는 조명 밝기")] public float HostLightIntensity;
+        [Tooltip("화면 소품(컴퓨터·노트북)의 은은한 빛 색")] public Color PropLightColor = new Color(1f, 0.97f, 0.92f);
+        [Tooltip("화면 소품의 은은한 빛 밝기. 벽이 다가오는 게 보이게 한다")] public float PropLightIntensity = 0.3f;
         [Tooltip("방 가운데에서 벽까지 거리(m). 단계가 오를수록 줄여 방을 좁힌다")] public float WallDistance = 3.95f;
         [Tooltip("이 단계의 배경음 (반복). 비우면 조용하다")] public AudioClip Music;
     }
@@ -32,6 +34,7 @@ public class DreadAtmosphere : MonoBehaviour
     [SerializeField] GameFlowController m_Flow;
     [SerializeField, Tooltip("방 천장 조명")] Light m_MainLight;
     [SerializeField, Tooltip("진행자만 비추는 조명 (3단계에서 켠다)")] Light m_HostLight;
+    [SerializeField, Tooltip("모니터·노트북 화면에서 앞으로 비추는 은은한 빛 (스포트, 그림자 없음). 화면에 붙어 있어서 소품이 벽에 밀려 움직이면 빛도 같이 움직여 벽이 다가오는 게 보인다")] Light[] m_PropLights;
     [SerializeField, Tooltip("단계 0~3")] Level[] m_Levels =
     {
         new Level { LightColor = new Color(1f, 0.97f, 0.92f), LightIntensity = 1.8f, Flicker = 0f, Ambient = new Color(0.12f, 0.12f, 0.12f), WallDistance = 3.95f },
@@ -70,6 +73,8 @@ public class DreadAtmosphere : MonoBehaviour
     [SerializeField, Range(0f, 1f), Tooltip("심장박동 처음 음량")] float m_HeartbeatStartVolume = 0.5f;
     [SerializeField, Range(0f, 1f), Tooltip("심장박동 마지막 음량")] float m_HeartbeatMaxVolume = 1f;
     [SerializeField, Tooltip("사수 턴이 끝날 무렵 심장박동 속도")] float m_HeartbeatMaxPitch = 1.6f;
+    [SerializeField, Range(0f, 1f), Tooltip("정적(방아쇠·사망) 동안 심장박동 음량 배율. 0이면 방아쇠를 당긴 순간 심장박동도 멎는다")] float m_SilenceHeartbeatScale = 0f;
+    [SerializeField, Range(1f, 2f), Tooltip("심장박동 전체 음량 배율. 1을 넘는 만큼은 같은 박동을 하나 더 맞춰 겹쳐 울린다")] float m_HeartbeatGain = 1.6f;
     [SerializeField, Range(0f, 1f), Tooltip("표적이 아닌 기기(사수)의 심장박동 음량 배율. 표적 기기는 그대로 크게 듣는다")] float m_ShooterHeartbeatScale = 0.8f;
     [SerializeField, Tooltip("총을 쏜 뒤 나오는 가쁜 호흡 (반복, Audio/Breathing). 양쪽 모두 듣는다. 비우면 없음")] AudioClip m_Breathing;
     [SerializeField, Range(0f, 1f), Tooltip("쏜 직후 호흡 음량. 점점 잦아든다")] float m_BreathingMaxVolume = 0.8f;
@@ -87,6 +92,8 @@ public class DreadAtmosphere : MonoBehaviour
     float m_Flicker;
     Color m_Ambient;
     float m_HostIntensity;
+    Color m_PropColor;
+    float m_PropIntensity;
     float m_BlackoutUntil;
     float m_FlickerSeed;
 
@@ -118,6 +125,8 @@ public class DreadAtmosphere : MonoBehaviour
     int m_MusicIndex;
     AudioSource m_ShooterSource;
     AudioSource m_HeartbeatSource;
+    // 1을 넘는 심장박동 음량을 내는 두 번째 소스 (첫 소스와 박자를 맞춘다)
+    AudioSource m_HeartbeatExtraSource;
     AudioSource m_BreathingSource;
     float m_ShooterLevel;
     float m_BreathStart = -999f;
@@ -135,10 +144,13 @@ public class DreadAtmosphere : MonoBehaviour
         m_ShooterSource.clip = m_ShooterMusic;
         m_HeartbeatSource = CreateLoopSource();
         m_HeartbeatSource.clip = m_Heartbeat;
+        m_HeartbeatExtraSource = CreateLoopSource();
+        m_HeartbeatExtraSource.clip = m_Heartbeat;
         m_BreathingSource = CreateLoopSource();
         m_BreathingSource.clip = m_Breathing;
         // 심장·호흡은 몸 안 소리라 사격 실눈의 먹먹함(듣는 쪽 필터)을 받지 않는다
         m_HeartbeatSource.bypassListenerEffects = true;
+        m_HeartbeatExtraSource.bypassListenerEffects = true;
         m_BreathingSource.bypassListenerEffects = true;
 
         if (m_TargetLight != null)
@@ -265,6 +277,8 @@ public class DreadAtmosphere : MonoBehaviour
             m_Flicker = target.Flicker;
             m_Ambient = target.Ambient;
             m_HostIntensity = target.HostLightIntensity;
+            m_PropColor = target.PropLightColor;
+            m_PropIntensity = target.PropLightIntensity;
             m_WallDistance = target.WallDistance;
             m_WallFrom = target.WallDistance;
             m_BlackoutUntil = 0f;
@@ -293,6 +307,8 @@ public class DreadAtmosphere : MonoBehaviour
             m_Flicker = Mathf.MoveTowards(m_Flicker, target.Flicker, t);
             m_Ambient = Color.Lerp(m_Ambient, target.Ambient, t * 3f);
             m_HostIntensity = Mathf.MoveTowards(m_HostIntensity, target.HostLightIntensity, Mathf.Max(1f, target.HostLightIntensity) * t);
+            m_PropColor = Color.Lerp(m_PropColor, target.PropLightColor, t * 3f);
+            m_PropIntensity = Mathf.MoveTowards(m_PropIntensity, target.PropLightIntensity, Mathf.Max(0.5f, target.PropLightIntensity) * t);
         }
 
         // 벽은 조명이 다시 켜지면 정해진 시간 동안 천천히 출발해 천천히 멈춘다
@@ -330,6 +346,22 @@ public class DreadAtmosphere : MonoBehaviour
             var intensity = blackout ? 0f : m_HostIntensity;
             m_HostLight.intensity = intensity;
             m_HostLight.enabled = intensity > 0.01f;
+        }
+
+        if (m_PropLights != null)
+        {
+            // 천장 조명과 따로 조금씩 떨린다
+            for (var i = 0; i < m_PropLights.Length; i++)
+            {
+                var propLight = m_PropLights[i];
+                if (propLight == null)
+                    continue;
+                var flicker = m_Flicker > 0.001f ? 1f - m_Flicker * 0.5f * Mathf.PerlinNoise(m_FlickerSeed + i * 13.7f, Time.time * 4f) : 1f;
+                var intensity = blackout ? 0f : m_PropIntensity * flicker;
+                propLight.color = m_PropColor;
+                propLight.intensity = intensity;
+                propLight.enabled = intensity > 0.01f;
+            }
         }
     }
 
@@ -518,7 +550,11 @@ public class DreadAtmosphere : MonoBehaviour
         var isTarget = m_Flow != null && m_TargetSeat > 0 && m_Flow.LocalSeat == m_TargetSeat;
         if (!isTarget)
             heartbeatVolume *= m_ShooterHeartbeatScale;
-        UpdateLoop(m_HeartbeatSource, m_ShooterLevel * heartbeatVolume, Mathf.Lerp(1f, m_HeartbeatMaxPitch, progress), m_ShooterPhase);
+        heartbeatVolume *= Mathf.Lerp(m_SilenceHeartbeatScale, 1f, m_Duck);
+        heartbeatVolume *= m_ShooterLevel * m_HeartbeatGain;
+        var heartbeatPitch = Mathf.Lerp(1f, m_HeartbeatMaxPitch, progress);
+        UpdateLoop(m_HeartbeatSource, Mathf.Min(heartbeatVolume, 1f), heartbeatPitch, m_ShooterPhase);
+        UpdateHeartbeatExtra(heartbeatVolume - 1f);
         // 호흡은 쏜 직후 가장 거칠고, 시간이 지나며 느려지고 잦아든다 (양쪽 모두). 정적을 받지 않는다
         var breathElapsed = Time.time - m_BreathStart;
         var breathing = breathElapsed >= 0f && breathElapsed < m_BreathingAfterShot;
@@ -526,6 +562,30 @@ public class DreadAtmosphere : MonoBehaviour
             ? Mathf.Clamp01(breathElapsed / 0.3f) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(m_BreathingAfterShot * 0.5f, m_BreathingAfterShot, breathElapsed)))
             : 0f;
         UpdateLoop(m_BreathingSource, breathLevel * m_BreathingMaxVolume, Mathf.Lerp(m_BreathingMaxPitch, 1f, breathElapsed / m_BreathingAfterShot), breathing);
+    }
+
+    // AudioSource 음량은 1까지라, 넘는 만큼은 같은 박동을 같은 위치에서 하나 더 울린다
+    void UpdateHeartbeatExtra(float volume)
+    {
+        var extra = m_HeartbeatExtraSource;
+        var main = m_HeartbeatSource;
+        if (extra.clip == null)
+            return;
+
+        if (volume > 0.001f && main.isPlaying)
+        {
+            extra.volume = volume;
+            extra.pitch = main.pitch;
+            // 박자가 어긋나면 두 번 뛰는 것처럼 들리므로 첫 소스 위치에 맞춘다
+            if (!extra.isPlaying || Mathf.Abs(extra.timeSamples - main.timeSamples) > main.clip.frequency / 50)
+            {
+                if (!extra.isPlaying)
+                    extra.Play();
+                extra.timeSamples = main.timeSamples;
+            }
+        }
+        else if (extra.isPlaying)
+            extra.Stop();
     }
 
     static void UpdateLoop(AudioSource source, float volume, float pitch, bool wanted)

@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | 착석 | 의자에 앉는 소리 (예: 삐걱, 털썩) | `player_seated`. 강제로 앉힐 때(`seat_forced`)도 같은 소리 | 공간 음향 (의자 위치) | 완료 |
 | 퀴즈 | 화면 켜짐 | `quiz_start` | 퀴즈 화면 | 완료 |
-| | 타이머 째깍 | 퀴즈 중 1초마다, 5초 이하면 0.5초마다 높게. `QuizBoard` → `Tick Clip` 칸 (`Audio/QuizTick.wav`) | 퀴즈 화면 | 완료 |
+| | 타이머 째깍 | 퀴즈 중과 사수 턴(방아쇠 전까지) 1초마다, 5초 이하면 0.5초마다 높게. `QuizBoard` → `Tick Clip` 칸 (`Audio/QuizTick.wav`) | 퀴즈 화면 | 완료 |
 | | 버튼 클릭 | `button_pressed` | 누른 사람 기기에서 바로 | 완료 |
 | | 오답 삐- | `answer_wrong` | 단말기 | 완료 |
 | | 정답 띵동 | `answer_correct` | 퀴즈 화면 | 완료 |
@@ -66,7 +66,8 @@
 |---|---|---|
 | 로비 대기 음악 (반복) | `Lobby`. 착석하면 0단계 배경음으로 겹쳐 넘어간다. `DreadAtmosphere` → `Lobby Music` 칸 (`Audio/Music/LobbyMusic.wav`, 우주 공간처럼 울리는 낮은 드론) | 완료 |
 | 사격 배경음 (반복) | 총 지급·사수 턴 동안 단계 배경음 대신 나오고 점점 빨라진다. GameFlow의 `DreadAtmosphere` → `Shooter Music` 칸 (`Audio/Music/ShooterMusic.wav`, 8초, 1초마다 북소리) | 완료 |
-| 심장박동 (반복, 한 번 뛰는 길이) | 사수 턴 동안 점점 커지고 빨라진다 (0.5 → 1, 사수 기기는 0.8배). `DreadAtmosphere` → `Heartbeat` 칸 (`Audio/Heartbeat.wav`) | 완료 |
+| 심장박동 (반복, 한 번 뛰는 길이) | 사수 턴 동안 점점 커지고 빨라진다 (0.5 → 1, 사수 기기는 0.8배, 전체 1.6배. 1을 넘는 만큼은 겹쳐 울림). 방아쇠 뒤 정적에도 줄지 않는다. `DreadAtmosphere` → `Heartbeat` 칸 (`Audio/Heartbeat.wav`) | 완료 |
+| 고조음: 낮은 베이스 울림 두 음 (0.7초씩, 약 49Hz와 단3도 위 58Hz) | 총 지급·사수 턴 동안 0.75초마다 번갈아 울리고, 방아쇠를 당기는 순간 멎는다 (심장박동·배경음도 함께 멎는다. `Stop On Trigger`를 끄면 발사까지 1.5초 동안 점점 빨라지고 커진다). GameFlow의 `TensionPulse` → `Low Note`·`High Note` 칸 (`Audio/TensionLow.wav`, `Audio/TensionHigh.wav`, Mirelo. 받은 울림 한 개를 잘라 낮은 음으로 쓰고, 그 음을 단3도 올려 높은 음을 만들었다) | 완료 |
 | 숨이 막혀 가쁜 호흡 (반복, 20초, 2.5초에 한 번) | 한 발을 쏘면(`shot_*`) 양쪽 모두 0.8 크기, 1.2배 빠르기로 몰아쉬다가 8초에 걸쳐 느려지고 잦아든다 (뒤쪽 4초 동안 사라짐). `DreadAtmosphere` → `Breathing` 칸 (`Audio/Breathing.wav`, Mirelo) | 완료 |
 | 공포 단계별 배경음 (단계 0~3, 반복) | 공포 단계가 바뀔 때 겹쳐 넘어감. `DreadAtmosphere` → Levels의 `Music` 칸 (`Audio/Music/Dread0~3.wav`, 약 20초). 단계가 오를수록 파일 자체를 3dB씩 크게 만들었다 | 완료 |
 | 엔딩 음악 | 승패가 갈린 뒤(`GameOver`, 승리 대사 동안 최소 3초) 나오고 로비 곡으로 겹쳐 넘어간다. `DreadAtmosphere` → `Ending Music` 칸 (`Audio/Music/EndingMusic.wav`, 귀 울림 + 낮은 드론) | 완료 |

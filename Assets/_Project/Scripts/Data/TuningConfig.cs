@@ -19,11 +19,13 @@ public class TuningConfig : ScriptableObject
     [SerializeField, Min(0), Tooltip("총을 받을 때 함께 놓이는 여분 총알 수")] int m_SpareBullets = 2;
 
     [Header("Quiz")]
-    [SerializeField, Tooltip("공포 단계 0~최대의 순발력 문제(difficulty 1) 제한시간(초). 칸 수는 공포 단계 최대 + 1")] float[] m_QuizTimeLimits = { 15f, 12f, 10f, 7f };
-    [SerializeField, Tooltip("공포 단계 0~최대의 사고력 문제(difficulty 2)와 괴상한 문제(difficulty 3) 제한시간(초). 고민하면 풀 수 있게 순발력보다 길게")]
-    float[] m_ThinkingTimeLimits = { 22f, 20f, 18f, 16f };
+    [SerializeField, Tooltip("공포 단계 0~최대의 순발력 문제(difficulty 1) 제한시간(초). 칸 수는 공포 단계 최대 + 1")] float[] m_QuizTimeLimits = { 20f, 18f, 16f, 15f };
+    [SerializeField, Tooltip("공포 단계 0~최대의 사고력 문제(difficulty 2) 제한시간(초). 고민하면 풀 수 있게 순발력보다 길게")]
+    float[] m_ThinkingTimeLimits = { 40f, 37f, 34f, 30f };
+    [SerializeField, Tooltip("공포 단계 0~최대의 괴상한 문제(difficulty 3) 제한시간(초). 문제가 길고 헷갈려서 가장 길게. 비우면 사고력 시간을 쓴다")]
+    float[] m_HardTimeLimits = { 50f, 47f, 44f, 40f };
     [SerializeField, Tooltip("공포 단계 0~최대마다 문제 종류가 나올 비율(%). X = 순발력, Y = 사고력, Z = 괴상한 문제. 합이 100이 아니어도 비율로 나눈다. 그 종류 문제가 없으면 빠진다")]
-    Vector3[] m_QuizDifficultyWeights = { new Vector3(70f, 30f, 0f), new Vector3(50f, 50f, 0f), new Vector3(40f, 60f, 0f), new Vector3(35f, 45f, 20f) };
+    Vector3[] m_QuizDifficultyWeights = { new Vector3(35f, 40f, 25f), new Vector3(25f, 40f, 35f), new Vector3(20f, 40f, 40f), new Vector3(15f, 35f, 50f) };
     [SerializeField, Min(0f), Tooltip("퀴즈의 남은 시간이 이 초가 되면 진행자가 한 번 압박한다. 0이면 압박하지 않는다")] float m_PressureLineInterval = 5f;
 
     [Header("Shooter Turn")]
@@ -56,7 +58,11 @@ public class TuningConfig : ScriptableObject
     /// </summary>
     public float GetQuizTimeLimit(int dreadLevel, int difficulty)
     {
-        var limits = difficulty >= 2 && m_ThinkingTimeLimits != null && m_ThinkingTimeLimits.Length > 0 ? m_ThinkingTimeLimits : m_QuizTimeLimits;
+        var limits = m_QuizTimeLimits;
+        if (difficulty >= 3 && m_HardTimeLimits != null && m_HardTimeLimits.Length > 0)
+            limits = m_HardTimeLimits;
+        else if (difficulty >= 2 && m_ThinkingTimeLimits != null && m_ThinkingTimeLimits.Length > 0)
+            limits = m_ThinkingTimeLimits;
         var index = Mathf.Clamp(dreadLevel, 0, limits.Length - 1);
         return limits[index];
     }

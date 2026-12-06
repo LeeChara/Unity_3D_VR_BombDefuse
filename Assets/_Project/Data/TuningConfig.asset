@@ -19,23 +19,28 @@ MonoBehaviour:
   m_ReloadIncrement: 1
   m_SpareBullets: 2
   m_QuizTimeLimits:
-  - 15
-  - 12
-  - 10
-  - 7
-  m_ThinkingTimeLimits:
-  - 22
   - 20
   - 18
   - 16
+  - 15
+  m_ThinkingTimeLimits:
+  - 40
+  - 37
+  - 34
+  - 30
+  m_HardTimeLimits:
+  - 50
+  - 47
+  - 44
+  - 40
   m_QuizDifficultyWeights:
-  - {x: 70, y: 30, z: 0}
-  - {x: 50, y: 50, z: 0}
-  - {x: 40, y: 60, z: 0}
-  - {x: 35, y: 45, z: 20}
+  - {x: 35, y: 40, z: 25}
+  - {x: 25, y: 40, z: 35}
+  - {x: 20, y: 40, z: 40}
+  - {x: 15, y: 35, z: 50}
   m_PressureLineInterval: 5
   m_ShooterTurnTimeLimit: 20
-  m_HammerDelay: 1
+  m_HammerDelay: 1.5
   m_GunReturnDelay: 2
   m_TorsoHitsAllowed: 1
   m_MaxDreadLevel: 3
