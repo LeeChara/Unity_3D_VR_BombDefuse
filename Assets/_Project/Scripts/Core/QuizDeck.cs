@@ -5,18 +5,30 @@ using System.Collections.Generic;
 /// 출제할 문제 묶음. 한 번 낸 문제는 모든 문제를 다 낼 때까지 다시 내지 않는다.
 /// 다 쓰면 다시 섞어서 처음부터 쓴다. 난이도를 주면 그 난이도에서만 고르고, 그 난이도를 다 쓰면 그 난이도만 다시 채운다.
 /// 공포 단계는 <see cref="DrawWeighted"/>로 난이도를 비율대로 먼저 뽑고 그 난이도의 문제를 꺼낸다.
+/// 순서대로(ordered) 만들면 난이도와 상관없이 목록 순서대로 내고, 다 쓰면 처음부터 다시 낸다 (시연용).
 /// </summary>
 public sealed class QuizDeck
 {
     readonly List<QuizQuestion> m_Questions;
     readonly List<int> m_Remaining = new List<int>();
     readonly Random m_Random;
+    readonly bool m_Ordered;
     int m_LastIndex = -1;
+    int m_NextOrdered;
 
-    public QuizDeck(IReadOnlyList<QuizQuestion> questions, Random random = null)
+    public QuizDeck(IReadOnlyList<QuizQuestion> questions, Random random = null, bool ordered = false)
     {
         m_Questions = new List<QuizQuestion>(questions ?? Array.Empty<QuizQuestion>());
         m_Random = random ?? new Random();
+        m_Ordered = ordered;
+    }
+
+    /// <summary>처음부터 다시 낸다 (순서대로 묶음은 첫 문제부터).</summary>
+    public void Restart()
+    {
+        m_Remaining.Clear();
+        m_LastIndex = -1;
+        m_NextOrdered = 0;
     }
 
     public int Count => m_Questions.Count;
@@ -33,6 +45,18 @@ public sealed class QuizDeck
         reshuffled = false;
         if (m_Questions.Count == 0)
             return null;
+
+        if (m_Ordered)
+        {
+            if (m_NextOrdered >= m_Questions.Count)
+            {
+                m_NextOrdered = 0;
+                reshuffled = true;
+            }
+
+            m_LastIndex = m_NextOrdered;
+            return m_Questions[m_NextOrdered++];
+        }
 
         if (m_Remaining.Count == 0)
         {
@@ -60,6 +84,9 @@ public sealed class QuizDeck
     /// </summary>
     public QuizQuestion DrawWeighted(IReadOnlyList<float> weights, out bool reshuffled)
     {
+        if (m_Ordered)
+            return Draw(out reshuffled);
+
         var total = 0f;
         var usable = new float[3];
         for (var i = 0; i < 3; i++)
@@ -102,6 +129,9 @@ public sealed class QuizDeck
     /// </summary>
     public QuizQuestion Draw(int minDifficulty, int maxDifficulty, out bool reshuffled)
     {
+        if (m_Ordered)
+            return Draw(out reshuffled);
+
         reshuffled = false;
         if (m_Questions.Count == 0)
             return null;

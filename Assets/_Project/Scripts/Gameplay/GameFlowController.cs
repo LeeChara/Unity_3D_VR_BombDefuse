@@ -58,8 +58,16 @@ public class GameFlowController : MonoBehaviour
     [SerializeField, Tooltip("켜면 Play하자마자 시작한다 (혼자 테스트할 때). 끄면 StartGame()을 부를 때까지 기다린다 (RoomScene은 LAN 패널의 START 버튼)")]
     bool m_StartOnPlay = true;
 
+    [Header("Demo (발표 시연, 호스트 기기에서만 의미가 있다)")]
+    [SerializeField, Tooltip("켜면 아래 시연 문제를 파일 순서대로 내고, 정해 둔 발사만 실탄이 된다. 게임을 새로 시작할 때마다 처음부터")]
+    bool m_DemoMode;
+    [SerializeField, Tooltip("시연 문제 CSV (Assets/_Project/Data/Quiz/questions_demo.csv)")] TextAsset m_DemoQuestionsCsv;
+    [SerializeField, Tooltip("한 게임에서 몇 번째 발사가 실탄인지 (쉼표로). 그 사이 발사는 공포탄, 마지막 번호 뒤로는 무작위. 총알 개수는 그대로 맞는다")]
+    string m_DemoLiveShots = "4, 5, 8";
+
     readonly GameStateMachine m_StateMachine = new GameStateMachine();
     QuizDeck m_Deck;
+    bool[] m_DemoPulls;
     QuizRound m_Round;
     int m_ShooterSeat;
     // 총이 지금 놓인 좌석 (클라이언트도 안다). 총을 직접 만지는 이벤트를 낼 기기를 정한다
@@ -185,13 +193,25 @@ public class GameFlowController : MonoBehaviour
             return;
         }
 
-        var warnings = new List<string>();
-        var questions = QuizCsvParser.Parse(m_QuestionsCsv.text, warnings);
-        foreach (var warning in warnings)
-            Debug.LogWarning($"[Flow] {m_QuestionsCsv.name}.csv: {warning}", m_QuestionsCsv);
-        Debug.Log($"[Flow] {m_QuestionsCsv.name}.csv에서 문제 {questions.Count}개를 불러왔다", this);
+        if (m_DemoMode && m_DemoQuestionsCsv == null)
+        {
+            Debug.LogWarning("[Flow] 시연 모드인데 시연 문제 CSV가 비어 있어 시연 모드를 끈다", this);
+            m_DemoMode = false;
+        }
 
-        m_Deck = new QuizDeck(questions);
+        var csv = m_DemoMode ? m_DemoQuestionsCsv : m_QuestionsCsv;
+        var warnings = new List<string>();
+        var questions = QuizCsvParser.Parse(csv.text, warnings);
+        foreach (var warning in warnings)
+            Debug.LogWarning($"[Flow] {csv.name}.csv: {warning}", csv);
+        Debug.Log($"[Flow] {csv.name}.csv에서 문제 {questions.Count}개를 불러왔다", this);
+
+        m_Deck = new QuizDeck(questions, ordered: m_DemoMode);
+        if (m_DemoMode)
+        {
+            m_DemoPulls = ParseLiveShots(m_DemoLiveShots);
+            Debug.Log($"[Flow] 시연 모드: 문제를 파일 순서대로, 실탄은 {m_DemoLiveShots}번째 발사", this);
+        }
         if (m_Deck.Count == 0)
         {
             enabled = false;
@@ -204,6 +224,25 @@ public class GameFlowController : MonoBehaviour
             m_Host.IsLocalSeat = seat => seat == LocalSeat;
         if (m_StartOnPlay)
             StartGame();
+    }
+
+    // "4, 5, 8" → 발사 순서대로 실탄 여부 (가장 큰 번호까지). 숫자가 아닌 것은 건너뛴다
+    static bool[] ParseLiveShots(string text)
+    {
+        var shots = new List<int>();
+        foreach (var part in (text ?? string.Empty).Split(','))
+            if (int.TryParse(part.Trim(), out var shot) && shot >= 1)
+                shots.Add(shot);
+        if (shots.Count == 0)
+            return null;
+
+        var last = 0;
+        foreach (var shot in shots)
+            last = Mathf.Max(last, shot);
+        var pulls = new bool[last];
+        foreach (var shot in shots)
+            pulls[shot - 1] = true;
+        return pulls;
     }
 
     /// <summary>첫 게임을 시작한다. 이미 시작했거나 준비가 안 됐으면 무시한다.</summary>
@@ -384,7 +423,9 @@ public class GameFlowController : MonoBehaviour
             if (body != null && body.HasInjury)
                 body.Revive();
         BodiesRevived?.Invoke();
-        m_Gun.ResetRevolver();
+        m_Gun.ResetRevolver(m_DemoMode ? m_DemoPulls : null);
+        if (m_DemoMode)
+            m_Deck.Restart();
         m_DreadLevel = 0;
         m_QuestionNumber = 0;
 

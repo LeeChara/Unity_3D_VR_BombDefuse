@@ -2846,6 +2846,9 @@ MonoBehaviour:
   m_PenaltyDuration: 8
   m_RestartDelay: 3
   m_StartOnPlay: 0
+  m_DemoMode: 1
+  m_DemoQuestionsCsv: {fileID: 4900000, guid: b6eeed6ab2630e94d901282d4e8d682d, type: 3}
+  m_DemoLiveShots: 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 --- !u!4 &294580880
 Transform:
   m_ObjectHideFlags: 0
@@ -12653,7 +12656,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4677248624428304, guid: 95b7030fe576ba84e930b6af82eb2738, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: -0.00000004371139
       objectReference: {fileID: 0}
     - target: {fileID: 4677248624428304, guid: 95b7030fe576ba84e930b6af82eb2738, type: 3}
       propertyPath: m_LocalRotation.x
@@ -12661,7 +12664,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4677248624428304, guid: 95b7030fe576ba84e930b6af82eb2738, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4677248624428304, guid: 95b7030fe576ba84e930b6af82eb2738, type: 3}
       propertyPath: m_LocalRotation.z

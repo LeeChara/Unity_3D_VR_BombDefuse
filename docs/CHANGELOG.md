@@ -1,8 +1,32 @@
 # 변경 기록
 
+## 시연 문제 15개 · 시연 모드
+
+### 추가·변경한 것
+
+| 파일 | 변경 |
+|---|---|
+| `Scripts/Core/QuizDeck.cs` | 순서대로 묶음(`ordered`): 난이도·비율과 상관없이 목록 순서대로 내고 다 쓰면 처음부터. `Restart()` |
+| `Scripts/Core/Revolver.cs` | `SetScript(발사 결과 목록)`: 실탄 차례면 실탄 칸으로, 공포탄 차례면 빈 칸으로 실린더를 몰래 돌린 뒤 쏜다. 총알 개수는 그대로. 목록이 끝나면 무작위 |
+| `Scripts/Gameplay/Gun.cs` | `ResetRevolver`에 발사 결과 목록을 줄 수 있음 |
+| `Scripts/Gameplay/GameFlowController.cs` | Demo 칸: `Demo Mode`(기본 끔), `Demo Questions Csv`, `Demo Live Shots`("4, 5, 8"). 켜면 시연 문제를 순서대로 내고 정한 번째 발사만 실탄. 새 게임마다 처음부터 |
+| `Scenes/RoomScene` (GameFlow) | `Demo Questions Csv`에 `questions_demo.csv` 연결, `Demo Live Shots` 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 (계획대로면 6번째 발사로 끝나고, 빗나가도 그 뒤 발사가 모두 실탄이라 여분 문제 안에서 끝남), `Demo Mode` 켬 (지금부터 Play·빌드는 시연 순서로 진행. 무작위로 테스트하려면 끔) |
+| `Data/Quiz/questions_demo.csv` (새 파일) | 새 문제 53개 중 시연용 15개를 시연 순서대로 복사: q844, q848, q843, q851, q829, q810, q840, q826, q838, q841, q831, q830, q837, q852, q853. 관객이 바로 읽고 따라 풀 수 있는 짧은 문제 위주, 둘 다 틀려 공포 단계를 올리는 3·6·8번은 함정 문제, 10~15번은 여분. 시연 순서는 [10 문서](10_demo_script.md) |
+
+### 확인한 것 / 못 한 것
+
+| 항목 | 상태 |
+|---|---|
+| 15문제 정답을 직접 풀어 확인 | 확인 |
+| 실탄 순서 4·5·8: 총알을 넣든 안 넣든 시드 200개 모두 순서대로, 총알 개수 맞음 | 에디터에서 `Revolver`만 돌려 확인 |
+| 실탄 순서 3·4·6·7~15 (지금 씬 값): 총알을 넣든 안 넣든 시드 200개 모두 10번째 발사까지 순서대로, 총알 개수 맞음 | `Revolver.cs`만 따로 빌드해 돌려 확인 |
+| 시연 모드 Play: 문제가 파일 순서대로 나오고, 총의 약실에 발사 순서가 들어감 | 에디터 Play에서 확인 (실제로 쏴서 결과를 본 것은 아님) |
+| 헤드셋 2대로 시연 순서대로 한 판 | 리허설 때 확인 |
+| 공유 화면에서 q841의 긴 보기가 읽히는지 | 리허설 때 확인 |
+
 ## 사격 긴장감: 방아쇠 순간 정적
 
-지금 버전과 비교할 수 있게 바꾸기 전 모습은 영상으로 남겼다. 의견 모음은 [09 문서](09_shot_tension_brief.md).
+바꾸기 전 모습은 영상으로 남겼고, 둘을 비교해 이 버전으로 정했다. 예전처럼 하려면 `Stop On Trigger`·`Shooter Clock`을 끄고 `Silence Heartbeat Scale` 1, `Blank Pause` 0, `Hammer Haptic` (0.25, 0.04초). 의견 모음은 [09 문서](09_shot_tension_brief.md).
 
 ### 추가·변경한 것
 

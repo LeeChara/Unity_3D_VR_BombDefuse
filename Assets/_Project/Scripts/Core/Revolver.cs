@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 /// <summary>
 /// 리볼버 약실. 네트워크와 씬을 모르는 순수 C#이다 (docs/01_rules_essential.md 4절).
@@ -6,6 +7,7 @@ using System;
 /// 총알이 0발이 되면 진행자가 <see cref="ReloadIfEmpty"/>로 장전하는데, 장전할 때마다 넣는 수가 늘어난다 (최대 약실 수).
 /// 사수는 여분 총알을 <see cref="Insert"/>로 넣고 <see cref="Spin"/>으로 돌릴 수 있다.
 /// 약실 상태는 호스트만 알고 클라이언트에 보내지 않는다. 그래서 칸 정보를 밖에 공개하지 않는다.
+/// 시연에서는 <see cref="SetScript"/>로 몇 번째 발사가 실탄인지 정해 둘 수 있다.
 /// </summary>
 public sealed class Revolver
 {
@@ -13,6 +15,8 @@ public sealed class Revolver
     readonly Random m_Random;
     readonly int m_ReloadIncrement;
     int m_Position;
+    IReadOnlyList<bool> m_Script;
+    int m_ScriptIndex;
 
     /// <param name="chamberCount">약실 수</param>
     /// <param name="startingBullets">처음 넣을 총알 수 (1 ~ 약실 수)</param>
@@ -55,10 +59,38 @@ public sealed class Revolver
     /// <summary>방아쇠를 당긴다. 실탄이면 true. 쏜 칸은 비고, 실린더는 한 칸 돈다.</summary>
     public bool Pull()
     {
+        if (m_Script != null && m_ScriptIndex < m_Script.Count)
+            TurnTo(m_Script[m_ScriptIndex++]);
+
         var live = m_Chambers[m_Position];
         m_Chambers[m_Position] = false;
         m_Position = (m_Position + 1) % m_Chambers.Length;
         return live;
+    }
+
+    /// <summary>
+    /// 시연용: 앞으로 당길 결과를 순서대로 정한다 (true = 실탄). 총알 개수는 그대로 맞는다:
+    /// 실탄 차례면 실탄이 든 칸으로, 공포탄 차례면 빈 칸으로 실린더를 몰래 돌린 뒤 쏜다.
+    /// 그런 칸이 없으면(총알 0발, 또는 꽉 참) 그대로 쏜다. 목록을 다 쓰면 다시 무작위다.
+    /// </summary>
+    public void SetScript(IReadOnlyList<bool> pulls)
+    {
+        m_Script = pulls;
+        m_ScriptIndex = 0;
+    }
+
+    // 지금 칸부터 돌면서 원하는 칸(실탄 또는 빈 칸)을 찾아 맞춘다
+    void TurnTo(bool live)
+    {
+        for (var i = 0; i < m_Chambers.Length; i++)
+        {
+            var index = (m_Position + i) % m_Chambers.Length;
+            if (m_Chambers[index] == live)
+            {
+                m_Position = index;
+                return;
+            }
+        }
     }
 
     /// <summary>실린더를 무작위 위치로 돌린다.</summary>

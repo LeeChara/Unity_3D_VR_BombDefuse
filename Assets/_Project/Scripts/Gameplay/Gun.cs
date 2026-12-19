@@ -216,12 +216,14 @@ public class Gun : MonoBehaviour
         m_ReturnRoutine = null;
     }
 
-    /// <summary>새 게임용으로 약실을 처음 상태로 되돌린다.</summary>
-    public void ResetRevolver()
+    /// <summary>새 게임용으로 약실을 처음 상태로 되돌린다. 시연에서는 발사 결과 순서를 함께 준다 (<see cref="Revolver.SetScript"/>).</summary>
+    public void ResetRevolver(IReadOnlyList<bool> scriptedPulls = null)
     {
         m_Revolver = m_Config != null
             ? new Revolver(m_Config.ChamberCount, m_Config.StartingBullets, m_Config.ReloadIncrement)
             : null;
+        if (m_Revolver != null && scriptedPulls != null)
+            m_Revolver.SetScript(scriptedPulls);
     }
 
     // ── 잡기 ──
